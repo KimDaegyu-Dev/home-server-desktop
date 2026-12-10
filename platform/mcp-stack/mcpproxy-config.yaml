@@ -63,6 +63,12 @@ data:
           "enabled": true
         },
         {
+          "name": "uiskills",
+          "url": "https://www.ui-skills.com/mcp",
+          "protocol": "http",
+          "enabled": true
+        },
+        {
           "name": "grafana",
           "url": "http://grafana-mcp.grafana-mcp.svc.cluster.local:8000/mcp",
           "protocol": "http",

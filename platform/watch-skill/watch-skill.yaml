@@ -4,7 +4,7 @@ metadata:
   name: watch-skill-data
   namespace: watch-skill
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce
@@ -19,7 +19,7 @@ metadata:
   name: watch-skill-backups
   namespace: watch-skill
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

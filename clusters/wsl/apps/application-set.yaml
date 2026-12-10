@@ -17,7 +17,7 @@ spec:
         files:
           - path: clusters/wsl/apps/catalog/*.yaml
   syncPolicy:
-    preserveResourcesOnDeletion: false
+    preserveResourcesOnDeletion: true
   template:
     metadata:
       name: "{{.metadata.name}}"

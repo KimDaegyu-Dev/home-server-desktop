@@ -4,7 +4,7 @@ metadata:
   name: kanzo-agent-worker-state
   namespace: mcp
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: '-4'
 spec:
   accessModes:

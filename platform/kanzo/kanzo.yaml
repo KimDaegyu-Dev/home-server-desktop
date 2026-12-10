@@ -4,7 +4,7 @@ metadata:
   name: kanzo-data
   namespace: kanzo
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce
@@ -19,7 +19,7 @@ metadata:
   name: kanzo-backups
   namespace: kanzo
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

@@ -5,7 +5,7 @@ metadata:
   namespace: mcp
   annotations:
     argocd.argoproj.io/sync-wave: '-4'
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   backoffLimit: 2
   template:

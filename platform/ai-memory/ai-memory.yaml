@@ -4,7 +4,7 @@ metadata:
   name: ai-memory-data
   namespace: ai-memory
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

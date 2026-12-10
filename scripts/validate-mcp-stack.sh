@@ -22,7 +22,7 @@ config = json.loads("\n".join(block))
 assert config["server_edition"]["enabled"] is True
 assert config["server_edition"]["oauth"]["provider"] == "oidc"
 assert config["server_edition"]["public_url"] == "https://mcp.tail5389e9.ts.net"
-assert len(config["mcpServers"]) == 9
+assert len(config["mcpServers"]) == 11
 assert all(server.get("enabled") is True for server in config["mcpServers"])
 assert "${env:OIDC_CLIENT_SECRET}" in json.dumps(config)
 assert "credential_encryption_key" not in config["server_edition"]

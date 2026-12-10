@@ -10,7 +10,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/KimDaegyu-Dev/home-server-desktop.git
+    repoURL: https://github.com/KimDaegyu-Dev/kanzo-platform.git
     targetRevision: main
     path: platform/kanzo
   destination:

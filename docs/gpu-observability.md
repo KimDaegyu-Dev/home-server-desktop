@@ -17,7 +17,7 @@ This collector therefore provides host telemetry only. It does not register a Ku
 - `wsl_gpu_process_sm_utilization_percent`, `wsl_gpu_process_memory_controller_utilization_percent`: per-process SM and memory-controller utilization when the driver reports numeric values.
 - `wsl_gpu_exporter_scrape_error`, `wsl_gpu_exporter_last_success_timestamp_seconds`: collector health and freshness.
 
-Agents can use the existing Grafana MCP `query_prometheus` tool with the `prometheus` datasource. The **WSL NVIDIA GPU** dashboard is provisioned from `platform/gpu-observability/grafana-dashboard.yaml`. The Skillshare `gpu-runtime-triage` skill documents the queries and interpretation rules.
+Agents can use the existing Grafana MCP `query_prometheus` tool with the `prometheus` datasource. The **WSL NVIDIA GPU** dashboard is provisioned from `infra/gpu-observability/grafana-dashboard.yaml`. The Skillshare `gpu-runtime-triage` skill documents the queries and interpretation rules.
 
 Windows WDDM commonly reports per-process VRAM and utilization as unavailable. The supplied Linux helper also derives environment, container, and command from `/proc/<pid>`; that mapping does not apply to Windows PIDs returned through WSL. The dashboard therefore uses the Windows process name and PID, and does not claim a Kubernetes container mapping. The process list can include normal desktop applications. Treat a PID as a candidate for investigation; correlate it with the process/service state and active model runs before calling it an orphan. GPU memory use by itself does not identify the owning process.
 

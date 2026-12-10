@@ -26,8 +26,8 @@ if ! buildah images --format '{{.Name}}:{{.Tag}}' | grep -Fxq "${image}"; then
     --build-arg "AGENT_BROWSER_SHA256=${agent_browser_sha}" \
     --build-arg "SUPERGATEWAY_VERSION=${supergateway_version}" \
     --build-arg "SUPERGATEWAY_SHA256=${supergateway_sha}" \
-    -f "${repo_root}/platform/agent-browser/Dockerfile" \
-    -t "${image}" "${repo_root}/platform/agent-browser"
+    -f "${repo_root}/images/agent-browser/Dockerfile" \
+    -t "${image}" "${repo_root}/images/agent-browser"
 else
   echo "Reusing the locally built Agent Browser image: ${image}"
 fi

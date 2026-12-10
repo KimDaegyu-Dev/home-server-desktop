@@ -55,9 +55,17 @@ spec:
                   number: 8080
 ```
 
-The repository includes this pattern for Argo CD and Vault. Vault runs inside K3s in namespace `vault`; its Ingress points directly to the Vault Service. Vault uses HTTP within the cluster, while Tailscale terminates external HTTPS using its MagicDNS certificate. VSO connects to `http://vault.vault.svc:8200`.
+Vault runs inside K3s in namespace `vault`; its Ingress points directly to the Vault Service. Vault uses HTTP within the cluster, while Tailscale terminates external HTTPS using its MagicDNS certificate. VSO connects to `http://vault.vault.svc:8200`.
 
-The configured tailnet hostnames are `argocd` and `vault`. Read their full `https://<tailnet>.ts.net` addresses from `kubectl get ingress -A` after the Operator authenticates and issues certificates. The addresses only work from devices connected to the tailnet.
+The Ingresses defined in this repository use these tailnet hostnames:
+
+| Hostname | Namespace | Defined in |
+| --- | --- | --- |
+| `argocd`, `vault`, `authentik`, `grafana`, `prometheus` | `argocd`, `vault`, `authentik`, `monitoring` | `infra/cluster-ingress/` |
+| `litellm`, `langfuse` | `litellm`, `langfuse` | `infra/ai-observability/` |
+| `mcp`, `searxng` | `mcp`, `search` | `apps/mcp-stack/` |
+
+Kanzo's Ingress is defined in [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform). Read the full `https://<tailnet>.ts.net` addresses from `kubectl get ingress -A` after the Operator authenticates and issues certificates. The addresses only work from devices connected to the tailnet.
 
 The operator provisions a proxy for each standalone Ingress. This WSL cluster is a single node, so it starts without a multi-replica ProxyGroup; a ProxyGroup can later consolidate proxies if service count grows.
 

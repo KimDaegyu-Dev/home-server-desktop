@@ -2,12 +2,11 @@
 
 ```text
 GitHub home-server-desktop
-  ├─ Ansible: Ubuntu host preparation, K3s install, Argo CD bootstrap
+  ├─ Ansible: WSL2 Ubuntu host preparation, K3s install, Argo CD bootstrap
   └─ Argo CD root Application
        ├─ Vault Helm chart + Raft PVC
        ├─ Vault Secrets Operator
-       ├─ Tailscale Operator + Vault-synced OAuth Secret
-       └─ application child Applications
+       └─ ApplicationSet ── clusters/wsl/apps/catalog/*.yaml ──> one Application each
 
 Vault Pod ── Kubernetes Service / HTTP ──> VSO ──> app Kubernetes Secrets
 Tailnet device ── HTTPS MagicDNS ──> Tailscale proxy ──> Kubernetes Service
@@ -19,12 +18,26 @@ Ansible does not install the Vault server. Argo CD installs the HashiCorp Vault 
 
 The Tailscale Operator terminates HTTPS for the Argo CD and Vault Ingresses. Argo CD's backend therefore runs in insecure HTTP mode inside the cluster; the public-facing connection remains HTTPS over the tailnet. The `bootstrap-argocd.yml` playbook applies this server setting and restarts the server when it changes.
 
-K3s uses its bundled containerd runtime. Docker Desktop image cache and named volumes are not shared with K3s. App images must be published to a registry, and persistent data must be migrated using per-application backup and restore procedures.
+K3s uses its bundled containerd runtime. Docker Desktop image cache and named volumes are not shared with K3s. The images under `images/` (LiteLLM with Headroom, MCPProxy, Agent Browser, Graphiti embedder) are built on the host with Buildah by `bootstrap-argocd.yml` and imported into K3s containerd; they are not published to a registry. Persistent data is not in Git; see [`backup-restore.md`](backup-restore.md).
 
 ## Argo CD application layout
 
-The root Application keeps the Vault and Vault Secrets Operator bootstrap order. An ApplicationSet generates the remaining independent Helm Applications and feature-focused manifest Applications for credentials, ingress, and Grafana MCP. Each generated Application reconciles independently with automated sync, self-heal, pruning, and retry settings. Argo CD RollingSync is not used because it disables automated sync for generated Applications. The ApplicationSet applies these defaults to new catalog entries in both profiles. Removing a catalog entry also removes its generated Application and allows Argo CD to prune its managed resources.
+The root Application applies Vault, Vault Secrets Operator, and the ApplicationSet. The ApplicationSet generates every other Application from the catalog files in `clusters/wsl/apps/catalog/`; Argo CD does not apply those files directly. Each generated Application reconciles independently with automated sync, self-heal, pruning, and retry. RollingSync is not used because it disables automated sync for generated Applications.
 
-The catalog under `clusters/<profile>/apps/catalog/` contains Application descriptors consumed by the Git file generator; Argo CD does not apply those files directly. The root Kustomization applies only the bootstrap charts and ApplicationSet. This keeps chart releases independent while consolidating low-level manifests into fewer, function-based applications.
+Deletion behaviour:
 
-Authentik provides OIDC for Argo CD, Vault, and Grafana. OAuth client secrets and the Grafana MCP credentials live in Vault and are delivered with Vault Secrets Operator or the one-time service bootstrap scripts. Grafana MCP is a separate Streamable HTTP service, exposed only through Tailscale HTTPS and guarded by a bearer token.
+- The ApplicationSet sets `preserveResourcesOnDeletion: true`. Deleting a catalog file removes the generated Application but leaves its resources in the cluster, orphaned. Remove them by hand if they are no longer wanted.
+- Pruning still applies inside a living Application: a resource removed from its manifests or chart output is deleted.
+- PVCs written as manifests under `apps/` carry `Prune=false,Delete=false`. PVCs created by Helm charts do not get this annotation from this repository.
+
+## Components
+
+| Area | Applications | Source |
+| --- | --- | --- |
+| Secrets, ingress, identity | `vault`, `vault-secrets-operator`, `platform-credentials`, `platform-ingress`, `tailscale-operator`, `authentik`, `authentik-postgresql` | charts, `infra/` |
+| Monitoring | `monitoring-stack`, `monitoring-alloy`, `gpu-observability`, `grafana-mcp` | charts, `infra/`, `apps/` |
+| LLM | `litellm`, `langfuse`, `clickhouse-operator`, `cert-manager`, `ai-credentials`, `ai-observability` | charts, `infra/` |
+| Agent tools | `mcp-stack` (MCPProxy, SearXNG), `ai-memory`, `graphiti`, `graphify`, `watch-skill`, `agent-browser`, `skillshare` | `apps/` |
+| Kanzo | `kanzo`, `kanzo-sandbox`, `kanzo-agent-worker` | [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform); only the catalog files are here |
+
+Authentik provides OIDC for Argo CD, Vault, Grafana, Langfuse, LiteLLM, and MCPProxy. OAuth client secrets and the Grafana MCP credentials live in Vault and are delivered with Vault Secrets Operator or the one-time service bootstrap scripts. Grafana MCP is a ClusterIP-only Streamable HTTP service, reached through MCPProxy and guarded by a bearer token.

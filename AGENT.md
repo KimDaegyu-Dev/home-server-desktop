@@ -1,0 +1,33 @@
+# 저장소 규칙
+
+WSL2 단일 노드 K3s 홈서버의 GitOps 저장소입니다. `main`에 push하면 Argo CD가 바로 배포하고 prune합니다.
+
+## 배치
+
+```text
+ansible/            WSL 호스트 준비, K3s 설치, Argo CD 부트스트랩
+clusters/wsl/       root Application, ApplicationSet, 앱 정의(apps/catalog/*.yaml)
+apps/<이름>/        사용하는 서비스의 매니페스트
+infra/<이름>/       클러스터 공통 리소스(자격 증명, Ingress, 관측)
+images/<이름>/      로컬에서 빌드하는 이미지
+scripts/            빌드, Vault 설정, 점검, 백업
+docs/               설치와 운영 문서
+versions.yml        빌드와 부트스트랩이 읽는 버전
+```
+
+Helm chart로 설치하는 앱은 디렉터리 없이 카탈로그 파일에 values를 둡니다.
+Kanzo는 별도 저장소 `kanzo-platform`에 있고, 여기에는 카탈로그 파일만 있습니다.
+
+## 데이터를 지우지 않기
+
+- ApplicationSet의 `preserveResourcesOnDeletion: true`를 유지합니다.
+- PVC에는 `argocd.argoproj.io/sync-options: Prune=false,Delete=false`를 붙입니다.
+- Application의 `metadata.name`, `clusters/wsl/apps`의 위치, 카탈로그 glob은 바꾸지 않습니다. 바꿔야 하면 백업부터 합니다.
+
+## 작업 방식
+
+- `main`에 직접 올리지 않고 브랜치와 PR을 씁니다.
+- 비밀값, Vault 초기화 키, 토큰, kubeconfig, `.env`는 커밋하지 않습니다. 비밀은 Vault에 두고 VSO로 가져옵니다.
+- 이미지와 chart 버전은 고정합니다. `latest`를 쓰지 않습니다.
+- 변경 뒤에는 `python3 scripts/check_gitops.py`를 실행합니다.
+- 로컬에서 확인한 것과 클러스터에서 확인하지 않은 것을 구분해서 보고합니다.

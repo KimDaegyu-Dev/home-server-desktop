@@ -14,7 +14,7 @@ spec:
   source:
     repoURL: https://github.com/KimDaegyu-Dev/home-server-desktop.git
     targetRevision: main
-    path: platform/gpu-observability
+    path: infra/gpu-observability
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

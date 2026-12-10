@@ -30,7 +30,7 @@ Roll out one service at a time. Verify an SSO login in a private browser session
 
 ## Recovery and backup
 
-Back up the Authentik PostgreSQL database and the Vault Raft snapshot outside the cluster. A PVC alone does not protect against loss of the single WSL/Linux host. The Authentik `secret_key` is required to preserve signed sessions and encrypted values across restores; keep it in Vault and restore it with the database.
+Back up the Authentik PostgreSQL database and the Vault Raft snapshot outside the cluster. A PVC alone does not protect against loss of the single WSL host. The Authentik `secret_key` is required to preserve signed sessions and encrypted values across restores; keep it in Vault and restore it with the database.
 
 ## References
 
@@ -69,7 +69,7 @@ Wait for Authentik, Grafana, and Argo CD to reload their OIDC configuration. Sig
 
 ## Grafana MCP
 
-The `grafana-mcp` Argo CD Application runs Grafana's Streamable HTTP MCP server at `https://grafana-mcp.tail5389e9.ts.net/mcp`. Tailscale provides HTTPS and network access is restricted to the tailnet. MCP requests also require a bearer token. The server uses a dedicated Grafana `Editor` service account and exposes search, datasource, Prometheus, dashboard, and folder tools; it does not receive Grafana administrator credentials.
+The `grafana-mcp` Argo CD Application runs Grafana's Streamable HTTP MCP server as a ClusterIP Service (`grafana-mcp.grafana-mcp.svc.cluster.local:8000/mcp`). It has no Ingress; clients reach it through the [MCP gateway](mcp-platform.md). MCP requests require a bearer token. The server uses a dedicated Grafana `Editor` service account and exposes search, datasource, Prometheus, dashboard, and folder tools; it does not receive Grafana administrator credentials.
 
 After Grafana is healthy and the SSO bootstrap above has run, create the service account and Vault credentials:
 
@@ -77,4 +77,4 @@ After Grafana is healthy and the SSO bootstrap above has run, create the service
 sudo bash ./scripts/bootstrap-grafana-mcp.sh --token-file /home/eorbr/vault-init.json
 ```
 
-The MCP caller token is stored at `kv/monitoring/grafana-mcp`, field `mcp_server_token`. The service-account token is stored beside it and synchronized only into the MCP namespace. Do not put either token in Git. The Windows Codex client can use this MCP URL with the caller token supplied through the `GRAFANA_MCP_TOKEN` environment variable.
+The MCP caller token is stored at `kv/monitoring/grafana-mcp`, field `mcp_server_token`. The service-account token is stored beside it and synchronized only into the MCP namespace. Do not put either token in Git. MCPProxy supplies the caller token itself.

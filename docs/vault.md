@@ -4,32 +4,18 @@ Argo CD installs HashiCorp's Vault Helm chart into the `vault` namespace. The ch
 
 Vault listens on HTTP inside the cluster. VSO connects to `http://vault.vault.svc:8200`; the Tailscale Operator exposes the Vault UI/API as the private HTTPS MagicDNS Ingress `vault`. No host IP, host TLS CA, CoreDNS alias, or CA Secret is needed for in-cluster traffic.
 
-## Current WSL migration
+## Recovery material
 
-The WSL migration restored the source Raft snapshot into the K3s Helm release. The restored Vault is initialized and unsealed with the original Shamir shares and retains the original cluster ID. The protected source snapshot remains at `/home/eorbr/vault-raft-pre-migration-20261109.snap` (mode `0600`); the original init material remains at `/home/eorbr/vault-init.json` (mode `0600`). Keep both outside Git.
+The one-time migration of the previous host Vault into this Helm release is complete. Do not restore over the running cluster.
 
-1. Commit and push the Vault Helm Application. Argo CD creates the `vault` namespace, StatefulSet, and PVC. Check `kubectl -n vault get pod,pvc` and wait until `vault-0` is Running.
-2. Use the guarded restore script. It first confirms that the destination is reachable and uninitialized, validates and copies the snapshot, initializes the destination into a protected temporary file, unseals it with the temporary key, then submits the forced restore with the temporary root token. It refuses to overwrite an already initialized destination:
+- Pre-migration Raft snapshot: `/home/eorbr/vault-raft-pre-migration-20261109.snap` (mode `0600`).
+- Original init file with the Shamir shares: `/home/eorbr/vault-init.json` (mode `0600`).
 
-   ```bash
-   sudo bash ./scripts/restore-vault-raft.sh /home/eorbr/vault-raft-pre-migration-20261109.snap
-   ```
+Keep both outside Git and copy them to another disk. The snapshot predates later secret changes, so take current snapshots too (see [`backup-restore.md`](backup-restore.md)).
 
-3. Wait for the restore to finish in the pod logs. The command returning does not mean the restore has finished. Check the latest logs for `post-unseal setup complete` and `vault is unsealed`; if it seals before becoming unsealed, proceed to the manual unseal. Use three of the original five shares (the shares from `/home/eorbr/vault-init.json`):
-
-   ```bash
-   sudo k3s kubectl logs -n vault vault-0 --since=10m
-   sudo k3s kubectl exec -it -n vault vault-0 -- vault operator unseal
-   ```
-
-   Run the unseal command three times, entering a different original share each time. Confirm `Initialized: true`, `Sealed: false`, and `Storage Type: raft` with `sudo k3s kubectl exec -n vault vault-0 -- vault status`.
-
-4. The snapshot also restores the previous Kubernetes auth configuration, which points at the host API address. Run `sudo bash ./scripts/bootstrap-vault-tailscale.sh --auth-only` from the repo to update TokenReview to the in-cluster API; this leaves the restored OAuth secret untouched. Then verify the Tailscale KV record, auth mount, policy, and role. Check VSO's `VaultStaticSecret` becomes `Ready=True`, then check the Tailscale Operator logs and both Ingress `ADDRESS` fields. After verification, remove the temporary init file and in-Pod snapshot: `sudo k3s kubectl exec -n vault vault-0 -- rm -f /tmp/vault-destination-init.json /tmp/vault-raft-source.snap`.
-5. This migration is complete. The guarded playbook `ansible/playbooks/archive-external-vault.yml` verified that Vault was unsealed, VSO had synced the OAuth Secret, and the new Ingress had an address. It then purged the systemd Vault package, `/var/lib/vault`, `/etc/vault.d`, and the previous host DNS/CoreDNS/Ingress bridge. The protected snapshot and original init file remain outside Git for recovery. Do not repeat the snapshot restore against this active cluster.
+To rebuild an empty, uninitialized Vault from a snapshot, run `sudo bash scripts/restore-vault-raft.sh <snapshot>`. The script refuses an initialized destination. Wait for the restore to finish in `kubectl logs -n vault vault-0`, then unseal with three of the key shares that belong to the snapshot. A restored snapshot also restores its Kubernetes auth configuration; `scripts/bootstrap-vault-tailscale.sh --auth-only` repoints TokenReview at the in-cluster API. Finally remove `/tmp/vault-destination-init.json` and `/tmp/vault-raft-source.snap` from the Vault Pod.
 
 Auto Unseal is intentionally not configured. Vault uses Shamir 3-of-5 and must be manually unsealed after a Vault pod or WSL restart.
-
-The snapshot contains encrypted Vault state but is sensitive backup material. Keep it outside Git, restrict its permissions, and copy it to durable storage before relying on this migration as the only backup.
 
 ## Kubernetes authentication and VSO
 
@@ -37,9 +23,9 @@ The Vault Helm chart grants its ServiceAccount Kubernetes TokenReview permission
 
 Run `scripts/bootstrap-vault-tailscale.sh` from Ubuntu after Vault is restored and unsealed, VSO is installed, and the Argo CD credentials Application has created its ServiceAccount. The script talks to Vault through `kubectl exec` and stores the OAuth values in Vault KV; it does not place credentials in Git.
 
-## Fresh WSL or Linux dual-boot setup
+## Fresh setup
 
-1. Run `prepare-host.yml`, `install-k3s.yml`, and `bootstrap-argocd.yml` from the chosen Ansible inventory.
+1. Run `prepare-host.yml`, `install-k3s.yml`, and `bootstrap-argocd.yml` from `ansible/inventory/wsl.yml`.
 2. Configure Tailscale policy/credentials and initialize Vault once after Argo CD installs the chart.
 3. Save the init output and unseal shares in a protected file outside the repository. Unseal with the configured threshold after each host reboot.
 4. Configure Kubernetes auth and write required application secrets into Vault. Argo CD and VSO then reconcile the app manifests and Kubernetes Secrets.

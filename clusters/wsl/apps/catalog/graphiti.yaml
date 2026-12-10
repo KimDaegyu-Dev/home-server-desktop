@@ -12,7 +12,7 @@ spec:
   source:
     repoURL: https://github.com/KimDaegyu-Dev/home-server-desktop.git
     targetRevision: main
-    path: platform/graphiti
+    path: apps/graphiti
   destination:
     server: https://kubernetes.default.svc
     namespace: graphiti

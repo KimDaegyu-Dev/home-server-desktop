@@ -6,8 +6,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 command -v python3 >/dev/null || { echo "python3 is required." >&2; exit 1; }
 command -v k3s >/dev/null || { echo "Run inside the K3s host or install k3s CLI." >&2; exit 1; }
 
-k3s kubectl kustomize "$repo_root/platform/mcp-stack" >/dev/null
-python3 - "$repo_root/platform/mcp-stack/mcpproxy-config.yaml" "$repo_root/platform/mcp-stack/searxng-mcp.py" <<'PY'
+k3s kubectl kustomize "$repo_root/apps/mcp-stack" >/dev/null
+python3 - "$repo_root/apps/mcp-stack/mcpproxy-config.yaml" "$repo_root/apps/mcp-stack/searxng-mcp.py" <<'PY'
 import ast, json, subprocess, sys, time, urllib.request
 from pathlib import Path
 config_path, adapter_path = map(Path, sys.argv[1:])

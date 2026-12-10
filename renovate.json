@@ -1,0 +1,10 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "kubernetes": { "managerFilePatterns": ["/^(apps|infra)/.+\\.yaml$/"] },
+  "argocd": { "managerFilePatterns": ["/^clusters/.+\\.yaml$/"] },
+  "packageRules": [
+    { "matchDatasources": ["docker"], "matchPackageNames": ["localhost/**"], "enabled": false },
+    { "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true }
+  ]
+}

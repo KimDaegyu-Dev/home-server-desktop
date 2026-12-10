@@ -19,8 +19,8 @@ fi
 if ! buildah images --format '{{.Name}}:{{.Tag}}' | grep -Fxq "${image}"; then
   buildah bud --format docker \
     --build-arg "FASTEMBED_VERSION=${fastembed_version}" \
-    -f "${repo_root}/platform/graphiti/Dockerfile.embedder" \
-    -t "${image}" "${repo_root}/platform/graphiti"
+    -f "${repo_root}/images/graphiti-embedder/Dockerfile" \
+    -t "${image}" "${repo_root}/images/graphiti-embedder"
 else
   echo "Reusing the locally built Graphiti embedder image: ${image}"
 fi

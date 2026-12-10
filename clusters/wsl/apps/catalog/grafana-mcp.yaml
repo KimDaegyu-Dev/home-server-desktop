@@ -12,7 +12,7 @@ spec:
   source:
     repoURL: https://github.com/KimDaegyu-Dev/home-server-desktop.git
     targetRevision: main
-    path: platform/grafana-mcp
+    path: apps/grafana-mcp
   destination:
     server: https://kubernetes.default.svc
     namespace: grafana-mcp

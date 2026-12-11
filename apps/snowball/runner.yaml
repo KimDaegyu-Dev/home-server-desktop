@@ -1,0 +1,178 @@
+# Snowball 실행기: 앱 서버의 작업 큐에서 일을 꺼내 Claude Code로 돌리고, 결과를 content/에 쓴다.
+# Claude 구독 토큰은 Vault의 kv/ai/snowball-runner에 둔다. `sudo bash scripts/bootstrap-snowball-vault.sh`로 넣는다.
+# 토큰이 없는 동안 실행기는 작업을 꺼내지 않고 쉰다.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: snowball-vault-auth
+  namespace: snowball
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: snowball
+  namespace: snowball
+spec:
+  vaultConnectionRef: vault-secrets-operator-system/default
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: snowball-vso
+    serviceAccount: snowball-vault-auth
+    audiences:
+      - vault
+      - https://kubernetes.default.svc.cluster.local
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: snowball-runner-claude
+  namespace: snowball
+spec:
+  vaultAuthRef: snowball
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: snowball-runner
+  mount: kv
+  path: ai/snowball-runner
+  type: kv-v2
+  refreshAfter: 1h
+  hmacSecretData: true
+  destination:
+    create: true
+    name: snowball-runner-claude
+    overwrite: true
+    transformation:
+      excludes:
+        - .*
+      templates:
+        CLAUDE_CODE_OAUTH_TOKEN:
+          text: '{{- get .Secrets "CLAUDE_CODE_OAUTH_TOKEN" -}}'
+      excludeRaw: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snowball-runner
+  namespace: snowball
+  labels:
+    app.kubernetes.io/name: snowball-runner
+    app.kubernetes.io/part-of: snowball
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snowball-runner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: snowball-runner
+        app.kubernetes.io/part-of: snowball
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: runner
+          # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
+          image: localhost/home-server/snowball-runner:0.3.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SNOWBALL_API_URL
+              value: http://snowball.snowball.svc:8080
+            - name: CONTENT_DIR
+              value: /content
+            - name: WORK_ROOT
+              value: /work
+            - name: HOME
+              value: /home/runner
+            - name: CLAUDE_CODE_OAUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: snowball-runner-claude
+                  key: CLAUDE_CODE_OAUTH_TOKEN
+                  optional: true
+          volumeMounts:
+            - name: content
+              mountPath: /content
+            - name: work
+              mountPath: /work
+            - name: home
+              mountPath: /home/runner
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      volumes:
+        # 앱 서버와 같은 학습 자료 폴더. 실행기는 만든 단원과 소화 글을 여기에 쓴다.
+        - name: content
+          hostPath:
+            path: /mnt/c/GitHub/Snowball/content
+            type: Directory
+        - name: work
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir: {}
+---
+# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, 클러스터 밖의 HTTPS(Claude)뿐이다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: snowball-runner-restrict
+  namespace: snowball
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: snowball-runner
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: snowball
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

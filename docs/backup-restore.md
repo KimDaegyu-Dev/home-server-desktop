@@ -17,7 +17,7 @@ GitOps 매니페스트는 클러스터 설정을 다시 만들지만 데이터 �
 | MCPProxy (설정, 토큰) | `mcpproxy-data` / `mcp` | cold archive만 | 자동 백업 |
 | Skillshare | `skillshare-data` / `mcp` | cold archive만 | 자동 백업 |
 | Graphify | `graphify-data` / `graphify` | 고정 커밋에서 다시 생성 | 해당 없음 |
-| Snowball 기록(작업 큐, 형식 경고) | `snowball-mongo-data` / `snowball` | cold archive만 | 자동 백업. 학습 자료 원본은 PVC가 아니라 호스트 폴더 `/mnt/c/GitHub/Snowball/content`에 있고 그 저장소의 git이 지킴 |
+| Snowball 기록(작업 큐, 형식 경고, 인출 일정, 행동 기록) | `snowball-mongo-data` / `snowball` | cold archive만 | 자동 백업. 학습 자료 원본은 PVC가 아니라 호스트 폴더 `/mnt/c/GitHub/Snowball/content`에 있고 그 저장소의 git이 지킴 |
 | Kanzo | [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform) 참조 | kanzo-platform 참조 | 이 저장소에서는 확인하지 않음 |
 
 SearXNG와 Agent Browser에는 PVC가 없습니다.

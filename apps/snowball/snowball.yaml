@@ -27,7 +27,7 @@ spec:
       containers:
         - name: snowball
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`으로 빌드해 K3s에 넣는다.
-          image: localhost/home-server/snowball:0.2.0
+          image: localhost/home-server/snowball:0.3.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -74,7 +74,7 @@ spec:
               drop: [ALL]
             readOnlyRootFilesystem: true
       volumes:
-        # 학습 자료의 원본 폴더. 옵시디언과 클러스터 밖 실행기가 같은 폴더를 고친다.
+        # 학습 자료의 원본 폴더. 옵시디언과 실행기(runner.yaml)가 같은 폴더를 고친다.
         - name: content
           hostPath:
             path: /mnt/c/GitHub/Snowball/content
@@ -91,7 +91,7 @@ metadata:
     app.kubernetes.io/name: snowball
 spec:
   type: ClusterIP
-  # 클러스터 밖(WSL 호스트)의 실행기가 이 주소로 작업 큐에 닿는다. 바꾸면 실행기 설정도 바꾼다.
+  # 클러스터 밖(WSL 호스트)에서 손으로 띄우는 실행기가 이 주소로 작업 큐에 닿는다. 바꾸면 그 실행기 설정도 바꾼다.
   clusterIP: 10.43.88.80
   selector:
     app.kubernetes.io/name: snowball

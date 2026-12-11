@@ -39,5 +39,6 @@ Deletion behaviour:
 | LLM | `litellm`, `langfuse`, `clickhouse-operator`, `cert-manager`, `ai-credentials`, `ai-observability` | charts, `infra/` |
 | Agent tools | `mcp-stack` (MCPProxy, SearXNG), `ai-memory`, `graphiti`, `graphify`, `watch-skill`, `agent-browser`, `skillshare` | `apps/` |
 | Kanzo | `kanzo`, `kanzo-sandbox`, `kanzo-agent-worker` | [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform); only the catalog files are here |
+| Snowball | `snowball` (app server, MongoDB) | `apps/`; the image is built from the Snowball repository with `deploy/build-image.sh` |
 
 Authentik provides OIDC for Argo CD, Vault, Grafana, Langfuse, LiteLLM, and MCPProxy. OAuth client secrets and the Grafana MCP credentials live in Vault and are delivered with Vault Secrets Operator or the one-time service bootstrap scripts. Grafana MCP is a ClusterIP-only Streamable HTTP service, reached through MCPProxy and guarded by a bearer token.

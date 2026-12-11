@@ -53,7 +53,7 @@ The MCP ingress is Tailnet-only through Tailscale Operator and uses `mcp.tail538
 | LiteLLM | Existing LiteLLM deployment and PostgreSQL | Requests, usage, cost, virtual keys | Reuse the existing endpoint and database; do not deploy a second proxy or database. API keys remain in Vault. | Existing Tailnet HTTPS endpoint; MCPProxy only receives a deliberately scoped credential if a backend requires it. |
 | Langfuse | Existing Langfuse deployment and ClickHouse/PostgreSQL | Prompt/response traces and evaluations | Covered only by the cold PVC archive; trace retention must be bounded before adding more spans. Avoid duplicating prompt bodies in MCPProxy WAL. | Existing Tailnet HTTPS endpoint. |
 
-Snowball is not deployed and its original Compose data has not been migrated; do not prune those Docker volumes before the data is located and verified.
+The Snowball knowledge service (Fuseki, Neo4j, Qdrant) is not deployed and its original Compose data has not been migrated; do not prune those Docker volumes before the data is located and verified.
 
 ## Observability and evaluation
 

@@ -64,6 +64,7 @@ The Ingresses defined in this repository use these tailnet hostnames:
 | `argocd`, `vault`, `authentik`, `grafana`, `prometheus` | `argocd`, `vault`, `authentik`, `monitoring` | `infra/cluster-ingress/` |
 | `litellm`, `langfuse` | `litellm`, `langfuse` | `infra/ai-observability/` |
 | `mcp`, `searxng` | `mcp`, `search` | `apps/mcp-stack/` |
+| `snowball` | `snowball` | `apps/snowball/` |
 
 Kanzo's Ingress is defined in [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform). Read the full `https://<tailnet>.ts.net` addresses from `kubectl get ingress -A` after the Operator authenticates and issues certificates. The addresses only work from devices connected to the tailnet.
 

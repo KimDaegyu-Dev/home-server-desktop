@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snowball
+  namespace: snowball
+  labels:
+    app.kubernetes.io/name: snowball
+    app.kubernetes.io/part-of: snowball
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snowball
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: snowball
+        app.kubernetes.io/part-of: snowball
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: snowball
+          # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`으로 빌드해 K3s에 넣는다.
+          image: localhost/home-server/snowball:0.0.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: MONGO_URL
+              value: mongodb://mongodb.snowball.svc:27017/snowball
+            - name: CONTENT_DIR
+              value: /content
+          volumeMounts:
+            - name: content
+              mountPath: /content
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      volumes:
+        # 학습 자료의 원본 폴더. 옵시디언과 클러스터 밖 실행기가 같은 폴더를 고친다.
+        - name: content
+          hostPath:
+            path: /mnt/c/GitHub/Snowball/content
+            type: Directory
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snowball
+  namespace: snowball
+  labels:
+    app.kubernetes.io/name: snowball
+spec:
+  type: ClusterIP
+  # 클러스터 밖(WSL 호스트)의 실행기가 이 주소로 작업 큐에 닿는다. 바꾸면 실행기 설정도 바꾼다.
+  clusterIP: 10.43.88.80
+  selector:
+    app.kubernetes.io/name: snowball
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

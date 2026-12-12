@@ -79,7 +79,7 @@ spec:
       containers:
         - name: runner
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
-          image: localhost/home-server/snowball-runner:0.8.0
+          image: localhost/home-server/snowball-runner:0.9.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SNOWBALL_API_URL

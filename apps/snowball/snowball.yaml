@@ -27,7 +27,7 @@ spec:
       containers:
         - name: snowball
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`으로 빌드해 K3s에 넣는다.
-          image: localhost/home-server/snowball:0.12.0
+          image: localhost/home-server/snowball:0.12.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

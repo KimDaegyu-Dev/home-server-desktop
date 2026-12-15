@@ -49,11 +49,6 @@ spec:
           create: true
         proxy_config:
           model_list:
-            - model_name: coder
-              litellm_params:
-                model: openai/coder
-                api_base: http://llama-swap.litellm.svc.cluster.local:8081/v1
-                api_key: os.environ/STRATA_BRIDGE_TOKEN
             - model_name: iq_3s
               litellm_params:
                 model: openai/iq_3s
@@ -62,6 +57,8 @@ spec:
               model_info:
                 supports_reasoning: true
                 supports_xhigh_reasoning_effort: true
+                # Accepts images; ComfyUI Studio offers it for reference-image prompts.
+                supports_vision: true
             - model_name: qwen4
               litellm_params:
                 model: openai/qwen4
@@ -75,10 +72,9 @@ spec:
             enable_oauth_sso: true
             ui_access_mode: admin_only
           router_settings:
-            # llama-swap ids that older clients (ComfyUI Studio) still send.
+            # llama-swap ids that requests saved by older ComfyUI Studio versions still name.
             model_group_alias:
               strata-iq3s: {model: iq_3s, hidden: true}
-              strata-coder: {model: coder, hidden: true}
               strata-qwen4: {model: qwen4, hidden: true}
           litellm_settings:
             callbacks:

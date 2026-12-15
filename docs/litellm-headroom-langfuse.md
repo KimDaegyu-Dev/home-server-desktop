@@ -39,17 +39,15 @@ Langfuse에 trace를 넣으면 프롬프트와 응답 내용이 포함될 수 �
    sudo bash scripts/bootstrap-ai-vault.sh --langfuse-project-keys
    ```
 
-5. Windows에서 관리자 PowerShell로 `scripts/windows/setup-strata-bridge.ps1`을 실행하고, Vault의 `ai/litellm` 경로에 저장된 `STRATA_BRIDGE_TOKEN`을 숨김 입력합니다. 스크립트는 Windows loopback `127.0.0.1:8081`의 llama-swap 앞에 인증 브리지를 만들고, WSL 주소 대역에서 오는 TCP 18081만 방화벽에서 허용합니다. 브리지는 로그인 시 자동 시작합니다. WSL 네트워크 대역이 바뀌면 스크립트를 다시 실행해 방화벽 규칙을 갱신합니다.
+5. Windows GPU 호스트에서 `tailscale serve --tcp=8081 tcp://127.0.0.1:8081`로 llama-swap을 tailnet에 노출합니다(strata-gpu-control의 `Start-GpuControl.ps1`이 설정). LiteLLM은 `infra/ai-observability/llama-swap-egress.yaml`의 Tailscale egress Service `llama-swap.litellm:8081`로 접속하므로 Windows 쪽 브리지, 방화벽 규칙, WSL Endpoint 갱신 timer가 필요 없습니다. 이 포트는 tailnet 안에서 인증 없이 열려 있으므로 Tailscale ACL로 접근 대상을 제한합니다.
 
-6. WSL에서 Ansible `prepare-host.yml`을 적용합니다. systemd timer가 Windows-host gateway를 읽어 `litellm/strata-bridge` Kubernetes Endpoint를 갱신합니다.
-
-7. Authentik에서 callback 주소를 확인합니다.
+6. Authentik에서 callback 주소를 확인합니다.
    - LiteLLM: `https://litellm.tail5389e9.ts.net/sso/callback`
    - Langfuse: `https://langfuse.tail5389e9.ts.net/api/auth/callback/authentik`
 
 ## 모델 API와 Headroom
 
-LiteLLM에는 `coder`, `iq_3s` 별칭이 설정됩니다. 클라이언트는 `https://litellm.tail5389e9.ts.net/v1`에 LiteLLM virtual key를 사용합니다. UI master key는 API 클라이언트에 쓰지 않습니다. 두 모델은 LiteLLM에서 Windows 브리지로 연결되어 기존 llama-swap 모델 전환 흐름을 따릅니다.
+LiteLLM에는 `coder`, `iq_3s`, `qwen4` 별칭이 설정됩니다. 클라이언트는 `https://litellm.tail5389e9.ts.net/v1`에 LiteLLM virtual key를 사용합니다. UI master key는 API 클라이언트에 쓰지 않습니다. 세 모델은 LiteLLM에서 Tailscale egress로 Windows llama-swap에 연결되어 기존 모델 전환 흐름(`gpu-exclusive`)을 따릅니다. `api_key`의 `STRATA_BRIDGE_TOKEN`은 llama-swap이 검사하지 않는 자리표시자입니다.
 
 커스텀 LiteLLM 이미지의 `headroom_proxy_callback.instance`가 `HeadroomCallback` 인스턴스를 제공합니다. callback 오류가 나면 Headroom은 원본 메시지를 전달하는 fail-open 동작을 하므로 운영 로그에서 callback 오류를 살펴봅니다.
 

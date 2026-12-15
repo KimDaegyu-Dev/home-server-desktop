@@ -10,7 +10,7 @@ bad() { printf 'FAIL  %s\n      -> %s\n' "$1" "$2"; fail=1; }
 k() { k3s kubectl "$@"; }
 
 systemctl is-active --quiet k3s && ok "k3s is running" || bad "k3s is not running" "systemctl status k3s"
-for unit in home-server-wsl-gpu-metrics.timer home-server-strata-bridge-endpoint.timer; do
+for unit in home-server-wsl-gpu-metrics.timer; do
   systemctl is-active --quiet "$unit" && ok "$unit" || warn "$unit is not active" "systemctl status $unit"
 done
 

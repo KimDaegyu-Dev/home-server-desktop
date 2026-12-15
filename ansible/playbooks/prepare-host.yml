@@ -106,38 +106,28 @@
             state: started
             daemon_reload: true
 
-    - name: Install the WSL Strata bridge endpoint refresh timer
+    - name: Remove the retired WSL Strata bridge endpoint timer
+      # LiteLLM reaches llama-swap through a Tailscale egress Service now.
       when: home_environment == "wsl"
       block:
-        - name: Install the endpoint updater script
-          ansible.builtin.copy:
-            src: ../../scripts/update-strata-bridge-endpoint.sh
-            dest: /usr/local/sbin/home-server-update-strata-bridge-endpoint.sh
-            owner: root
-            group: root
-            mode: "0755"
-
-        - name: Install the systemd endpoint service
-          ansible.builtin.template:
-            src: ../templates/strata-bridge-endpoint.service.j2
-            dest: /etc/systemd/system/home-server-strata-bridge-endpoint.service
-            owner: root
-            group: root
-            mode: "0644"
-
-        - name: Install the systemd endpoint timer
-          ansible.builtin.template:
-            src: ../templates/strata-bridge-endpoint.timer.j2
-            dest: /etc/systemd/system/home-server-strata-bridge-endpoint.timer
-            owner: root
-            group: root
-            mode: "0644"
-
-        - name: Enable the endpoint refresh timer
+        - name: Stop and disable the endpoint refresh timer
           ansible.builtin.systemd_service:
             name: home-server-strata-bridge-endpoint.timer
-            enabled: true
-            state: started
+            enabled: false
+            state: stopped
+          failed_when: false
+
+        - name: Remove the endpoint updater files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - /usr/local/sbin/home-server-update-strata-bridge-endpoint.sh
+            - /etc/systemd/system/home-server-strata-bridge-endpoint.service
+            - /etc/systemd/system/home-server-strata-bridge-endpoint.timer
+
+        - name: Reload systemd after removing the endpoint units
+          ansible.builtin.systemd_service:
             daemon_reload: true
 
     - name: Show selected profile

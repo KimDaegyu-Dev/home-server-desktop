@@ -4,7 +4,7 @@
 Sources:
   - images in apps/ and infra/ manifests
   - each Helm chart in clusters/wsl/apps, rendered with the catalog's values (needs helm)
-  - the K3s and Argo CD releases pinned in versions.yml (needs network)
+  - the K3s, Argo CD and KSOPS releases pinned in versions.yml (needs network)
   - hauler/extra-images.txt: images no manifest names (operators start them, or they
     come from another repository)
 
@@ -121,6 +121,7 @@ def fingerprint() -> str:
     inputs = {
         "k3s": release["k3s"],
         "argocd": release["argocd"],
+        "ksops": release["ksops"],
         "images": sorted(manifest_images()),
         "charts": charts(),
         "extra": extra_images(),
@@ -174,6 +175,7 @@ def generate() -> None:
     for doc in docs(fetch(argocd_install)):
         for image in images_in(doc):
             add(image, "argocd")
+    add(f"docker.io/viaductoss/ksops:{release['ksops']}", "argocd repo server (KSOPS)")
     for image in extra_images():
         add(image, "extra-images.txt")
 

@@ -54,6 +54,7 @@ docs/          설치와 운영 문서
 | 재부팅 후 점검 | `sudo bash scripts/check-after-boot.sh` |
 | 커밋 전 검사 | `python3 scripts/check_gitops.py` |
 | 레지스트리 채우기, 목록 갱신 | [`docs/registry.md`](docs/registry.md) |
+| 비밀 보기, 고치기, Vault에서 옮기기 | [`docs/secrets.md`](docs/secrets.md) |
 | 백업 | [`docs/backup-restore.md`](docs/backup-restore.md) |
 | 로그인과 기본 점검 | [`docs/service-checks.md`](docs/service-checks.md) |
 

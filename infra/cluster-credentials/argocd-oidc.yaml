@@ -5,6 +5,9 @@ metadata:
   namespace: argocd
 data:
   url: https://argocd.tail5389e9.ts.net
+  # Lets Argo CD run the KSOPS generator that decrypts *.sops.yaml. bootstrap-argocd.yml
+  # sets the same value first, because this application needs it to render itself.
+  kustomize.buildOptions: --enable-alpha-plugins --enable-exec
   oidc.config: |
     name: Authentik
     issuer: https://authentik.tail5389e9.ts.net/application/o/argocd/

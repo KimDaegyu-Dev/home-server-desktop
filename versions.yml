@@ -1,6 +1,7 @@
 # 검토 후 이 파일에서 명시적으로 버전을 업데이트합니다.
 k3s: "v1.37.2+k3s1"
 argocd: "v3.6.1"
+ksops: "v4.5.1"
 zot: "v2.1.24"
 zot_linux_amd64_sha256: "7492e83683ed74ec5ca1b62217a96d0f1ed281b78d13249fabffed4d4dabb1fa"
 hauler: "2.1.2"

@@ -48,6 +48,64 @@
         'patched' in argocd_http_backend.stdout and
         'no change' not in argocd_http_backend.stdout
 
+    - name: Let Argo CD run the KSOPS generator when it renders a kustomization
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - patch
+          - configmap
+          - argocd-cm
+          - --namespace=argocd
+          - --type=merge
+          - --patch
+          - '{"data":{"kustomize.buildOptions":"--enable-alpha-plugins --enable-exec"}}'
+      register: argocd_kustomize_options
+      changed_when: >-
+        'patched' in argocd_kustomize_options.stdout and
+        'no change' not in argocd_kustomize_options.stdout
+
+    - name: Add KSOPS and the age key to the Argo CD repo server
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - patch
+          - deployment
+          - argocd-repo-server
+          - --namespace=argocd
+          - --type=strategic
+          - --patch
+          - "{{ lookup('ansible.builtin.template', '../templates/argocd-repo-server-ksops.yaml') }}"
+      register: argocd_ksops
+      changed_when: >-
+        'patched' in argocd_ksops.stdout and
+        'no change' not in argocd_ksops.stdout
+
+    - name: Restart the repo server to load the kustomize build options
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - rollout
+          - restart
+          - deployment/argocd-repo-server
+          - --namespace=argocd
+      when: argocd_kustomize_options.changed and not argocd_ksops.changed
+      changed_when: true
+
+    - name: Wait for the repo server rollout
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - rollout
+          - status
+          - deployment/argocd-repo-server
+          - --namespace=argocd
+          - --timeout=180s
+      changed_when: false
+
     - name: Restart Argo CD server to load its HTTP backend setting
       ansible.builtin.command:
         argv:

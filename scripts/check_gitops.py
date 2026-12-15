@@ -6,6 +6,7 @@ Helm chart applications are not rendered; only their catalog entries are checked
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -84,12 +85,41 @@ def containers(node):
             yield from containers(value)
 
 
+def check_encrypted() -> None:
+    """A *.sops.yaml file must be encrypted, and only those files may be KSOPS inputs."""
+    tracked = [path for top in ("apps", "infra", "clusters") for path in (ROOT / top).rglob("*.sops.yaml")]
+    for path in sorted(tracked):
+        where = str(path.relative_to(ROOT))
+        for doc in load(path.read_text(encoding="utf-8"), where):
+            values = [value for section in ("data", "stringData") for value in (doc.get(section) or {}).values()]
+            if "sops" not in doc or not all(isinstance(value, str) and value.startswith("ENC[") for value in values):
+                errors.append(f"{where}: not encrypted. Encrypt it with: sops encrypt -i {where}")
+    generators = [path for top in ("apps", "infra") for path in (ROOT / top).rglob("secret-generator.yaml")]
+    for generator in sorted(generators):
+        for doc in load(generator.read_text(encoding="utf-8"), str(generator.relative_to(ROOT))):
+            for name in doc.get("files") or []:
+                if not name.endswith(".sops.yaml") or not (generator.parent / name).is_file():
+                    errors.append(f"{generator.relative_to(ROOT)}: {name} is missing or not a *.sops.yaml file")
+
+
+def render(kubectl: list[str], directory: Path) -> subprocess.CompletedProcess:
+    """kubectl kustomize, without the KSOPS generator: this check has no key to decrypt with."""
+    kustomization = yaml.load((directory / "kustomization.yaml").read_text(encoding="utf-8"), Loader=Loader)
+    if "generators" not in kustomization:
+        return subprocess.run([*kubectl, "kustomize", str(directory)], capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as scratch:
+        copy = Path(scratch) / directory.name
+        shutil.copytree(directory, copy)
+        del kustomization["generators"]
+        (copy / "kustomization.yaml").write_text(yaml.safe_dump(kustomization), encoding="utf-8")
+        return subprocess.run([*kubectl, "kustomize", str(copy)], capture_output=True, text=True)
+
+
 def check_rendered() -> None:
     kubectl = ["kubectl"] if shutil.which("kubectl") else ["k3s", "kubectl"]
     for kustomization in sorted([*ROOT.glob("apps/*/kustomization.yaml"), *ROOT.glob("infra/*/kustomization.yaml")]):
         directory = str(kustomization.parent.relative_to(ROOT))
-        result = subprocess.run(
-            [*kubectl, "kustomize", str(kustomization.parent)], capture_output=True, text=True)
+        result = render(kubectl, kustomization.parent)
         if result.returncode:
             errors.append(f"{directory}: kustomize failed: {result.stderr.strip().splitlines()[-1]}")
             continue
@@ -114,6 +144,7 @@ def check_hauler_manifest() -> None:
 
 check_files()
 check_catalog()
+check_encrypted()
 check_rendered()
 check_hauler_manifest()
 for error in errors:

@@ -1,0 +1,6 @@
+# Which files SOPS encrypts and for whom. scripts/sops-setup.sh fills in the recipient.
+# Only the values under data/stringData are encrypted, so names stay readable and searchable.
+creation_rules:
+  - path_regex: \.sops\.ya?ml$
+    encrypted_regex: ^(data|stringData)$
+    age: AGE-RECIPIENT-NOT-SET

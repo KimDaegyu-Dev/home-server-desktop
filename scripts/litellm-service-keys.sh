@@ -135,8 +135,13 @@ if existing.startswith("sk-"):
     except urllib.error.HTTPError:
         key = ""
 if not key:
-    same = [k for k in call("/key/list?return_full_object=true&size=500").get("keys", [])
-            if isinstance(k, dict) and k.get("key_alias") == alias]
+    same, page = [], 1
+    while True:  # /key/list caps size at 100, so page through it
+        listing = call("/key/list?return_full_object=true&size=100&page=%d" % page)
+        same += [k for k in listing.get("keys", []) if isinstance(k, dict) and k.get("key_alias") == alias]
+        if page >= int(listing.get("total_pages") or 1):
+            break
+        page += 1
     if same:
         # Vault lost the value, so nobody can read this key from Vault any more;
         # replace it instead of keeping two keys with the same alias.

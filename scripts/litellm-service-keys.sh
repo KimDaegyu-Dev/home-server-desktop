@@ -56,7 +56,9 @@ chmod 0700 "$tmp"
 stamp="$(date +%s)-$$"
 pod_token="/tmp/lsk-token-$stamp"
 pod_file="/tmp/lsk-file-$stamp"
-litellm_pod="$(k3s kubectl -n litellm get pod -l app.kubernetes.io/name=litellm -o jsonpath='{.items[0].metadata.name}')"
+# A Vault change to kv/ai/litellm restarts LiteLLM; wait so the pod we use is the live one.
+k3s kubectl -n litellm rollout status deployment/litellm --timeout=300s >/dev/null
+litellm_pod="$(k3s kubectl -n litellm get pod -l app.kubernetes.io/name=litellm --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')"
 cleanup() {
   k3s kubectl exec -n vault vault-0 -- rm -f "$pod_token" "$pod_file" >/dev/null 2>&1 || true
   k3s kubectl exec -n litellm "$litellm_pod" -c litellm -- rm -f "$pod_file" /tmp/lsk-keys.py >/dev/null 2>&1 || true

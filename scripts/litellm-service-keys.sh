@@ -8,7 +8,8 @@
 # touching the path's other fields. It also copies the Langfuse project keys
 # into kv/ai/litellm so LiteLLM's Langfuse callback can authenticate.
 #
-# Usage: sudo bash scripts/litellm-service-keys.sh [service ...]
+# Usage: sudo bash scripts/litellm-service-keys.sh [--token-file /home/eorbr/vault-init.json] [service ...]
+#   --token-file reads root_token from the Vault init file instead of prompting.
 #   With no arguments every service in SERVICES is processed. Re-running is safe.
 # To add a service, add one line to SERVICES and wire a VaultStaticSecret that
 # reads <vault path>/<field> into the service's pod.
@@ -37,7 +38,19 @@ SYNC_REFS=(
 [[ $EUID -eq 0 ]] || { echo "Run inside Ubuntu with sudo." >&2; exit 1; }
 command -v k3s >/dev/null 2>&1 || { echo "Run on the configured K3s host." >&2; exit 1; }
 
-selected=("$@")
+init_file=""
+selected=()
+while (($#)); do
+  case "$1" in
+    --token-file)
+      [[ $# -ge 2 ]] || { echo "--token-file requires a path." >&2; exit 2; }
+      init_file="$2"
+      shift 2
+      ;;
+    -*) echo "Usage: $0 [--token-file PATH] [service ...]" >&2; exit 2 ;;
+    *) selected+=("$1"); shift ;;
+  esac
+done
 tmp="$(mktemp -d /dev/shm/litellm-service-keys.XXXXXX)"
 chmod 0700 "$tmp"
 stamp="$(date +%s)-$$"
@@ -52,10 +65,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-read -r -s -p "Vault admin token (hidden): " VAULT_TOKEN
-echo
-printf '%s' "$VAULT_TOKEN" >"$tmp/token"
-unset VAULT_TOKEN
+if [[ -n "$init_file" ]]; then
+  [[ -r "$init_file" ]] || { echo "Cannot read Vault token file." >&2; exit 1; }
+  python3 -c 'import json,sys; t=json.load(open(sys.argv[1])).get("root_token"); assert t; print(t,end="")' "$init_file" >"$tmp/token"
+else
+  read -r -s -p "Vault admin token (hidden): " VAULT_TOKEN
+  echo
+  printf '%s' "$VAULT_TOKEN" >"$tmp/token"
+  unset VAULT_TOKEN
+fi
 chmod 0600 "$tmp/token"
 k3s kubectl cp "$tmp/token" "vault/vault-0:$pod_token" >/dev/null
 

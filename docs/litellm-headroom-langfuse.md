@@ -67,7 +67,7 @@ LiteLLM에는 `coder`, `iq_3s`, `qwen4` 별칭이 설정됩니다. 클라이언�
 키 발급과 갱신은 한 스크립트로 합니다. 이미 Vault에 있는 키는 재사용하고, 다른 필드는 건드리지 않습니다(`kv patch`). 같은 스크립트가 Langfuse 프로젝트 키를 `kv/ai/litellm`에 복사해 LiteLLM callback이 쓰게 합니다.
 
 ```bash
-sudo bash scripts/litellm-service-keys.sh            # 전체
+sudo bash scripts/litellm-service-keys.sh --token-file /home/eorbr/vault-init.json   # 전체 (토큰을 init 파일에서 읽음)
 sudo bash scripts/litellm-service-keys.sh graphify   # 하나만
 ```
 

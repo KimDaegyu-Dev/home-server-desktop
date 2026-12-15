@@ -52,12 +52,12 @@ spec:
             - model_name: coder
               litellm_params:
                 model: openai/coder
-                api_base: http://strata-bridge.litellm.svc.cluster.local:18081/v1
+                api_base: http://llama-swap.litellm.svc.cluster.local:8081/v1
                 api_key: os.environ/STRATA_BRIDGE_TOKEN
             - model_name: iq_3s
               litellm_params:
                 model: openai/iq_3s
-                api_base: http://strata-bridge.litellm.svc.cluster.local:18081/v1
+                api_base: http://llama-swap.litellm.svc.cluster.local:8081/v1
                 api_key: os.environ/STRATA_BRIDGE_TOKEN
               model_info:
                 supports_reasoning: true
@@ -65,7 +65,7 @@ spec:
             - model_name: qwen4
               litellm_params:
                 model: openai/qwen4
-                api_base: http://strata-bridge.litellm.svc.cluster.local:18081/v1
+                api_base: http://llama-swap.litellm.svc.cluster.local:8081/v1
                 api_key: os.environ/STRATA_BRIDGE_TOKEN
               model_info:
                 supports_reasoning: true

@@ -1,0 +1,12 @@
+# Installed by ansible/playbooks/install-k3s.yml. K3s reads it only at start.
+# Every image is asked from zot first, by its path without the registry host
+# (docker.io/library/busybox -> 127.0.0.1:5000/library/busybox). With
+# registry_strict in the inventory, K3s never goes on to the upstream registry.
+mirrors:
+  "*":
+    endpoint:
+      - "http://127.0.0.1:5000"
+  # The images built here are named localhost/home-server/<name>.
+  localhost:
+    endpoint:
+      - "http://127.0.0.1:5000"

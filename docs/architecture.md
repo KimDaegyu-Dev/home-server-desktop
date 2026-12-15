@@ -18,7 +18,7 @@ Ansible does not install the Vault server. Argo CD installs the HashiCorp Vault 
 
 The Tailscale Operator terminates HTTPS for the Argo CD and Vault Ingresses. Argo CD's backend therefore runs in insecure HTTP mode inside the cluster; the public-facing connection remains HTTPS over the tailnet. The `bootstrap-argocd.yml` playbook applies this server setting and restarts the server when it changes.
 
-K3s uses its bundled containerd runtime. Docker Desktop image cache and named volumes are not shared with K3s. The images under `images/` (LiteLLM with Headroom, MCPProxy, Agent Browser, Graphiti embedder) are built on the host with Buildah by `bootstrap-argocd.yml` and imported into K3s containerd; they are not published to a registry. Persistent data is not in Git; see [`backup-restore.md`](backup-restore.md).
+K3s uses its bundled containerd runtime. Docker Desktop image cache and named volumes are not shared with K3s. The images under `images/` (LiteLLM with Headroom, MCPProxy, Agent Browser, Graphiti embedder) are built on the host with Buildah by `bootstrap-argocd.yml` and pushed to the zot registry on the host (`127.0.0.1:5000`), which runs outside the cluster under systemd. K3s asks zot first for every image; Hauler fills it with the upstream images and charts listed in `hauler/manifest.yaml`. See [`registry.md`](registry.md). Persistent data is not in Git; see [`backup-restore.md`](backup-restore.md).
 
 ## Argo CD application layout
 

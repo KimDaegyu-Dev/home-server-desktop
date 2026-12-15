@@ -15,16 +15,13 @@ force="false"
 if [[ "${1:-}" == "--force" ]]; then force="true"; shift; fi
 [[ $# -eq 0 ]] || { echo "Usage: $0 [--force]" >&2; exit 2; }
 
+# shellcheck source=scripts/registry-lib.sh
+source "${repo_root}/scripts/registry-lib.sh"
 image="localhost/home-server/litellm-headroom:${litellm_version}-headroom-${headroom_version}"
-archive="$(mktemp /dev/shm/litellm-headroom.XXXXXX.oci.tar)"
-cleanup() { rm -f "${archive}"; }
-trap cleanup EXIT
-
 command -v buildah >/dev/null 2>&1 || { echo "Install buildah first; Docker Engine is not required." >&2; exit 1; }
-command -v k3s >/dev/null 2>&1 || { echo "Run on the Ubuntu K3s host." >&2; exit 1; }
 
-if [[ "${force}" != "true" ]] && k3s ctr -n k8s.io images list -q | grep -Fxq "${image}"; then
-  echo "LiteLLM Headroom image is already available in K3s: ${image}"
+if [[ "${force}" != "true" ]] && registry_has "${image}"; then
+  echo "LiteLLM Headroom image is already in the registry: ${image}"
   exit 0
 fi
 
@@ -37,9 +34,9 @@ buildah bud \
   --build-arg "HEADROOM_BUILDER_IMAGE=${builder_image}" \
   --tag "${image}" \
   "${repo_root}/images/litellm-headroom"
-buildah push "${image}" "oci-archive:${archive}:${image}"
-if [[ "${force}" == "true" ]]; then k3s ctr -n k8s.io images rm "${image}" >/dev/null 2>&1 || true; fi
-k3s ctr -n k8s.io images import "${archive}"
-
-k3s ctr -n k8s.io images list -q | grep -Fxq "${image}"
-echo "Imported ${image} into the K3s containerd image store."
+registry_push "${image}"
+# K3s keeps the copy it already pulled under this tag; drop it so the next Pod pulls the rebuilt one.
+if [[ "${force}" == "true" ]] && command -v k3s >/dev/null 2>&1; then
+  k3s ctr -n k8s.io images rm "${image}" >/dev/null 2>&1 || true
+fi
+echo "Pushed ${image} to the registry."

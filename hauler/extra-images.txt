@@ -1,0 +1,3 @@
+# Images that no manifest or chart in this repository names: an operator starts them,
+# or another repository deploys them. One reference per line, pinned.
+# scripts/check-registry-coverage.sh lists what the running cluster uses and zot lacks.

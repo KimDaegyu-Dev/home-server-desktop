@@ -105,9 +105,17 @@ def check_rendered() -> None:
                     errors.append(f"{directory}: unpinned image {image}")
 
 
+def check_hauler_manifest() -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/gen_hauler_manifest.py"), "--check"], capture_output=True, text=True)
+    if result.returncode:
+        errors.append((result.stdout or result.stderr).strip().removeprefix("FAIL "))
+
+
 check_files()
 check_catalog()
 check_rendered()
+check_hauler_manifest()
 for error in errors:
     print("FAIL", error)
 print(f"{len(errors)} problem(s)")

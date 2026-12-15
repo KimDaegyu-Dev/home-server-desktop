@@ -5,7 +5,9 @@ WSL2 단일 노드 K3s 홈서버의 GitOps 저장소입니다. `main`에 push하
 ## 배치
 
 ```text
-ansible/            WSL 호스트 준비, K3s 설치, Argo CD 부트스트랩
+ansible/            WSL 호스트 준비, 레지스트리와 K3s 설치, Argo CD 부트스트랩
+files/<설치 경로>   호스트에 그대로 복사하는 파일
+hauler/             zot에 넣을 이미지와 차트 목록(manifest.yaml은 생성물)
 clusters/wsl/       root Application, ApplicationSet, 앱 정의(apps/catalog/*.yaml)
 apps/<이름>/        사용하는 서비스의 매니페스트
 infra/<이름>/       클러스터 공통 리소스(자격 증명, Ingress, 관측)
@@ -29,5 +31,7 @@ Kanzo는 별도 저장소 `kanzo-platform`에 있고, 여기에는 카탈로그 
 - `main`에 직접 올리지 않고 브랜치와 PR을 씁니다.
 - 비밀값, Vault 초기화 키, 토큰, kubeconfig, `.env`는 커밋하지 않습니다. 비밀은 Vault에 두고 VSO로 가져옵니다.
 - 이미지와 chart 버전은 고정합니다. `latest`를 쓰지 않습니다.
+- 호스트에 놓는 파일은 `files/` 아래 설치되는 경로에 실제 확장자로 둡니다. 플레이북이나 스크립트 안에 heredoc으로 쓰지 않습니다.
+- 이미지나 chart 버전을 바꾸면 `python3 scripts/gen_hauler_manifest.py`로 `hauler/manifest.yaml`을 다시 만듭니다([`docs/registry.md`](docs/registry.md)).
 - 변경 뒤에는 `python3 scripts/check_gitops.py`를 실행합니다.
 - 로컬에서 확인한 것과 클러스터에서 확인하지 않은 것을 구분해서 보고합니다.

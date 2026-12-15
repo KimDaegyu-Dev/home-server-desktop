@@ -1,0 +1,118 @@
+---
+- name: Install the zot registry and Hauler on the host
+  hosts: home_server
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../versions.yml
+  vars:
+    home_repo_root: "{{ playbook_dir }}/../.."
+    hauler_archive: "/var/cache/home-server-desktop/hauler_{{ hauler }}_linux_amd64.tar.gz"
+  tasks:
+    - name: Require x86-64 Linux with systemd
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture == "x86_64"
+          - ansible_facts.service_mgr == "systemd"
+        fail_msg: "versions.yml pins the linux/amd64 builds of zot and Hauler."
+
+    - name: Create the zot group
+      ansible.builtin.group:
+        name: zot
+        system: true
+
+    - name: Create the zot user
+      ansible.builtin.user:
+        name: zot
+        group: zot
+        system: true
+        shell: /usr/sbin/nologin
+        home: "{{ registry_storage_path }}/zot"
+        create_home: false
+
+    - name: Create the registry directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ registry_storage_path }}/zot", owner: zot, mode: "0750" }
+        - { path: "{{ registry_storage_path }}/hauler", owner: root, mode: "0750" }
+        - { path: /etc/zot, owner: root, mode: "0755" }
+        - { path: /var/cache/home-server-desktop, owner: root, mode: "0755" }
+
+    - name: Install the pinned zot binary
+      ansible.builtin.get_url:
+        url: "https://github.com/project-zot/zot/releases/download/{{ zot }}/zot-linux-amd64"
+        dest: /usr/local/bin/zot
+        checksum: "sha256:{{ zot_linux_amd64_sha256 }}"
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart zot
+
+    - name: Download the pinned Hauler release
+      ansible.builtin.get_url:
+        url: "https://github.com/hauler-dev/hauler/releases/download/v{{ hauler }}/hauler_{{ hauler }}_linux_amd64.tar.gz"
+        dest: "{{ hauler_archive }}"
+        checksum: "sha256:{{ hauler_linux_amd64_sha256 }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the Hauler binary
+      ansible.builtin.unarchive:
+        src: "{{ hauler_archive }}"
+        dest: /usr/local/bin
+        remote_src: true
+        include: [hauler]
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the zot configuration
+      ansible.builtin.copy:
+        src: "{{ home_repo_root }}/files/etc/zot/config.json"
+        dest: /etc/zot/config.json
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/local/bin/zot verify %s
+      notify: Restart zot
+
+    - name: Install the zot systemd unit
+      ansible.builtin.copy:
+        src: "{{ home_repo_root }}/files/etc/systemd/system/zot.service"
+        dest: /etc/systemd/system/zot.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart zot
+
+    - name: Enable and start zot
+      ansible.builtin.systemd_service:
+        name: zot
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Apply a changed binary, configuration or unit now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the registry API
+      ansible.builtin.uri:
+        url: "http://{{ registry_address }}/v2/"
+        status_code: 200
+      register: registry_api
+      retries: 12
+      delay: 5
+      until: registry_api.status == 200
+
+  handlers:
+    - name: Restart zot
+      ansible.builtin.systemd_service:
+        name: zot
+        state: restarted
+        daemon_reload: true

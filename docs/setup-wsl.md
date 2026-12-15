@@ -31,6 +31,8 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --requirement ansible/requirements.txt
 ansible-playbook -i ansible/inventory/wsl.yml ansible/playbooks/prepare-host.yml
+ansible-playbook -i ansible/inventory/wsl.yml ansible/playbooks/install-registry.yml
+sudo bash scripts/registry-sync.sh
 ansible-playbook -i ansible/inventory/wsl.yml ansible/playbooks/install-k3s.yml
 ansible-playbook -i ansible/inventory/wsl.yml ansible/playbooks/bootstrap-argocd.yml
 ```

@@ -27,6 +27,7 @@ SearXNG와 Agent Browser에는 PVC가 없습니다.
 - K3s SQLite datastore, server token, secrets encryption 설정. K3s 상태를 복구하려면 datastore와 token을 함께 보관해야 합니다.
 - Vault init 파일(unseal share) 등 클러스터 밖의 파일. [`vault.md`](vault.md)를 봅니다.
 - 호스트에서 빌드한 `localhost/home-server/*` 이미지. `scripts/build-*.sh`로 다시 빌드합니다.
+- zot 레지스트리와 Hauler store(`/var/lib/home-server-desktop/zot`, `hauler/`). `scripts/registry-sync.sh`와 `build-*.sh`로 다시 채웁니다([`registry.md`](registry.md)).
 - 노드 밖 전송. 아래 archive와 중요한 백업 파일은 직접 다른 디스크나 NAS로 복사합니다.
 
 ## Cold archive

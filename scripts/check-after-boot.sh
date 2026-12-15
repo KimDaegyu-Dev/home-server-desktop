@@ -14,6 +14,10 @@ for unit in home-server-wsl-gpu-metrics.timer; do
   systemctl is-active --quiet "$unit" && ok "$unit" || warn "$unit is not active" "systemctl status $unit"
 done
 
+if ! systemctl is-active --quiet zot; then bad "zot registry is not running" "systemctl status zot"
+elif curl -fsS -o /dev/null http://127.0.0.1:5000/v2/; then ok "zot registry answers"
+else bad "zot registry does not answer on 127.0.0.1:5000" "journalctl -u zot -n 50"; fi
+
 nodes="$(k get nodes --no-headers 2>/dev/null)"
 [[ -n "$nodes" ]] || { bad "Kubernetes API does not answer" "journalctl -u k3s -n 50"; exit 1; }
 grep -qv ' Ready' <<<"$nodes" && bad "node is not Ready" "k3s kubectl describe node" || ok "node is Ready"

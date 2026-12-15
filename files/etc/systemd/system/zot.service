@@ -1,0 +1,19 @@
+[Unit]
+Description=zot OCI registry for the home server (images and charts K3s pulls)
+Documentation=https://zotregistry.dev/
+Wants=network-online.target
+After=network-online.target
+Before=k3s.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=5min
+ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
+User=zot
+Group=zot
+Restart=on-failure
+LimitNOFILE=500000
+
+[Install]
+WantedBy=multi-user.target

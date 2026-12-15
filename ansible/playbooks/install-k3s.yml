@@ -35,6 +35,15 @@
         mode: "0600"
       notify: Restart K3s
 
+    - name: Point every image pull at the zot registry
+      ansible.builtin.copy:
+        src: ../../files/etc/rancher/k3s/registries.yaml
+        dest: /etc/rancher/k3s/registries.yaml
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart K3s
+
     - name: Download the official K3s installer
       ansible.builtin.get_url:
         url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s }}/install.sh"

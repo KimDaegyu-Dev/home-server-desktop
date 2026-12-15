@@ -59,6 +59,17 @@ spec:
           jsonPointers:
             - /data
       {{ end }}
+      {{ if eq .metadata.name "ai-observability" }}
+      ignoreDifferences:
+        # The Tailscale operator rewrites the egress Service's externalName
+        # to its proxy; selfHeal must not reset it to the placeholder.
+        - group: ""
+          kind: Service
+          name: llama-swap
+          namespace: litellm
+          jsonPointers:
+            - /spec/externalName
+      {{ end }}
       syncPolicy:
         automated:
           enabled: true
@@ -72,7 +83,7 @@ spec:
             maxDuration: 3m
         syncOptions:
           - CreateNamespace=true
-          {{ if eq .metadata.name "litellm" }}
+          {{ if or (eq .metadata.name "litellm") (eq .metadata.name "ai-observability") }}
           - RespectIgnoreDifferences=true
           {{ end }}
           {{ if eq .metadata.labels.serverSideApply "true" }}

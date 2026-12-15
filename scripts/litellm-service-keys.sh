@@ -21,7 +21,7 @@ set +x
 SERVICES=(
   "graphiti|mcp/graphiti|OPENAI_API_KEY|"
   "watch-skill|ai/watch-skill|WATCHSKILL_CUSTOM_API_KEY|"
-  "snowball|ai/snowball-runner|LITELLM_API_KEY|"
+  "snowball|ai/snowball-runner|LITELLM_API_KEY|snowball:snowball-vault-auth"
   "graphify|ai/graphify|OPENAI_API_KEY|graphify:graphify-vault-auth"
   "comfyui-studio|ai/comfyui-studio|LITELLM_API_KEY|comfyui-studio:comfyui-studio-vault-auth"
 )

@@ -62,6 +62,13 @@ spec:
               model_info:
                 supports_reasoning: true
                 supports_xhigh_reasoning_effort: true
+            - model_name: qwen4
+              litellm_params:
+                model: openai/qwen4
+                api_base: http://strata-bridge.litellm.svc.cluster.local:18081/v1
+                api_key: os.environ/STRATA_BRIDGE_TOKEN
+              model_info:
+                supports_reasoning: true
           general_settings:
             master_key: os.environ/PROXY_MASTER_KEY
             store_model_in_db: false

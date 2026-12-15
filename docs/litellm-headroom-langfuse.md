@@ -12,7 +12,7 @@ LiteLLM langfuse callback → Langfuse (메타데이터만: 모델, 토큰, 지�
 
 LiteLLM, Headroom, Langfuse, VaultStaticSecret, Alloy, Langfuse 저장소 경보는 `clusters/wsl/apps/catalog/`에서 배포합니다.
 
-Tailscale Ingress로 `litellm.tail5389e9.ts.net`과 `langfuse.tail5389e9.ts.net`을 제공합니다. 두 UI는 Authentik OIDC를 사용하고, LiteLLM API는 별도의 virtual key로 인증합니다. LiteLLM의 Headroom callback은 `coder`, `iq_3s` 요청을 기존 Windows llama-swap으로 전달하기 전에 메시지를 압축합니다. LiteLLM은 OTLP telemetry를 Alloy로 보내고, Alloy는 메트릭만 Prometheus에 씁니다.
+Tailscale Ingress로 `litellm.tail5389e9.ts.net`과 `langfuse.tail5389e9.ts.net`을 제공합니다. 두 UI는 Authentik OIDC를 사용하고, LiteLLM API는 별도의 virtual key로 인증합니다. LiteLLM의 Headroom callback은 모델 요청을 기존 Windows llama-swap으로 전달하기 전에 메시지를 압축합니다. LiteLLM은 OTLP telemetry를 Alloy로 보내고, Alloy는 메트릭만 Prometheus에 씁니다.
 
 > **Langfuse에는 메타데이터만 보냅니다.** LiteLLM의 `langfuse` callback이 trace를 직접 보내고, `turn_off_message_logging: true`로 프롬프트와 응답 본문은 어떤 callback에도 기록하지 않습니다. Alloy를 거치는 OTel trace 경로는 계속 꺼져 있습니다(커밋 `2eec578`).
 
@@ -48,7 +48,7 @@ Tailscale Ingress로 `litellm.tail5389e9.ts.net`과 `langfuse.tail5389e9.ts.net`
 
 ## 모델 API와 Headroom
 
-LiteLLM에는 `coder`, `iq_3s`, `qwen4` 별칭이 설정됩니다. 클라이언트는 `https://litellm.tail5389e9.ts.net/v1`에 LiteLLM virtual key를 사용합니다. UI master key는 API 클라이언트에 쓰지 않습니다. 세 모델은 LiteLLM에서 Tailscale egress로 Windows llama-swap에 연결되어 기존 모델 전환 흐름(`gpu-exclusive`)을 따릅니다. `api_key`의 `STRATA_BRIDGE_TOKEN`은 llama-swap이 검사하지 않는 자리표시자입니다.
+LiteLLM에는 `iq_3s`, `qwen4` 별칭이 설정됩니다. 클라이언트는 이 목록을 `/v1/models`나 `/model_group/info`로 읽습니다. 이미지 입력을 받는 모델에는 `model_info.supports_vision: true`를 붙입니다. ComfyUI Studio는 이 값을 보고 레퍼런스 이미지 프롬프트에 쓸 모델을 고릅니다. 클라이언트는 `https://litellm.tail5389e9.ts.net/v1`에 LiteLLM virtual key를 사용합니다. UI master key는 API 클라이언트에 쓰지 않습니다. 두 모델은 LiteLLM에서 Tailscale egress로 Windows llama-swap에 연결되어 기존 모델 전환 흐름(`gpu-exclusive`)을 따릅니다. `api_key`의 `STRATA_BRIDGE_TOKEN`은 llama-swap이 검사하지 않는 자리표시자입니다.
 
 커스텀 LiteLLM 이미지의 `headroom_proxy_callback.instance`가 `HeadroomCallback` 인스턴스를 제공합니다. callback 오류가 나면 Headroom은 원본 메시지를 전달하는 fail-open 동작을 하므로 운영 로그에서 callback 오류를 살펴봅니다.
 
@@ -73,7 +73,7 @@ sudo bash scripts/litellm-service-keys.sh graphify   # 하나만
 
 새 서비스는 스크립트의 `SERVICES`에 한 줄을 추가하고, 그 서비스 Pod에 VaultStaticSecret을 연결합니다. 공통 클라이언트 라이브러리는 없습니다. 서비스는 `http://litellm.litellm.svc.cluster.local:4000/v1`(tailnet 밖에서는 `https://litellm.tail5389e9.ts.net/v1`)과 자기 키만 설정합니다.
 
-예전 llama-swap 모델 id(`strata-iq3s`, `strata-coder`, `strata-qwen4`)는 `router_settings.model_group_alias`로 숨은 별칭을 둡니다.
+예전 llama-swap 모델 id(`strata-iq3s`, `strata-qwen4`)는 `router_settings.model_group_alias`로 숨은 별칭을 둡니다.
 
 ## 관측과 백업
 

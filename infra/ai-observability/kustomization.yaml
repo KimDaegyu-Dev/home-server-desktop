@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - strata-bridge-service.yaml
+  - llama-swap-egress.yaml
   - langfuse-storage-alert.yaml
   - watch-skill-storage-alert.yaml
   - langfuse-ingress.yaml

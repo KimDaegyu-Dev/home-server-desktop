@@ -1,0 +1,18 @@
+# LiteLLM reaches the Windows GPU host's llama-swap (tailscale serve :8081 ->
+# 127.0.0.1:8081) through a Tailscale Operator egress proxy. This replaces the
+# Windows PowerShell strata-bridge and the WSL gateway Endpoints timer: the
+# tailnet path does not depend on the WSL NAT address or a Windows listener.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-swap
+  namespace: litellm
+  annotations:
+    tailscale.com/tailnet-fqdn: desktop.tail5389e9.ts.net
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: openai-api
+      port: 8081
+      protocol: TCP

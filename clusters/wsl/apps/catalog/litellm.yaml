@@ -74,13 +74,27 @@ spec:
             store_model_in_db: false
             enable_oauth_sso: true
             ui_access_mode: admin_only
+          router_settings:
+            # llama-swap ids that older clients (ComfyUI Studio) still send.
+            model_group_alias:
+              strata-iq3s: {model: iq_3s, hidden: true}
+              strata-coder: {model: coder, hidden: true}
+              strata-qwen4: {model: qwen4, hidden: true}
           litellm_settings:
             callbacks:
               - headroom_proxy_callback.instance
               - otel
-            redact_user_api_key_info: true
+            # Langfuse gets metadata only: model, tokens, latency and the calling
+            # key's alias. Prompt and response text are not logged anywhere.
+            success_callback:
+              - langfuse
+            failure_callback:
+              - langfuse
+            turn_off_message_logging: true
         envVars:
           PROXY_BASE_URL: https://litellm.tail5389e9.ts.net
+          # LANGFUSE_PUBLIC_KEY/SECRET_KEY come from kv/ai/litellm (scripts/litellm-service-keys.sh).
+          LANGFUSE_HOST: http://langfuse-web.langfuse.svc.cluster.local:3000
           AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
           LITELLM_OTEL_V2: "true"
           LITELLM_OTEL_INTEGRATION_ENABLE_METRICS: "true"

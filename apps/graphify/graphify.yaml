@@ -58,6 +58,19 @@ spec:
               value: "1"
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
+            # With a key present, graphify's extract uses the OpenAI-compatible
+            # backend (LiteLLM -> local models). Without it, extraction runs
+            # without an LLM as before.
+            - name: OPENAI_BASE_URL
+              value: http://litellm.litellm.svc.cluster.local:4000/v1
+            - name: GRAPHIFY_OPENAI_MODEL
+              value: iq_3s
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: graphify-litellm
+                  key: OPENAI_API_KEY
+                  optional: true
           volumeMounts:
             - name: python-packages
               mountPath: /opt/graphify

@@ -4,24 +4,25 @@
 
 ```text
 Tailnet client → Tailscale HTTPS → LiteLLM (virtual-key API / Authentik UI)
-                                  → Headroom callback → WSL 전용 인증 브리지
+                                  → Headroom callback → Tailscale egress
                                                        → Windows llama-swap 127.0.0.1:8081
 LiteLLM OTLP → Alloy → Prometheus → Grafana 대시보드 (메트릭만)
+LiteLLM langfuse callback → Langfuse (메타데이터만: 모델, 토큰, 지연시간, 서비스)
 ```
 
-LiteLLM, Headroom, Langfuse, VaultStaticSecret, Alloy, Langfuse 저장소 경보는 `clusters/wsl/apps/catalog/`에서 배포합니다. Windows 호스트 주소는 WSL systemd 타이머가 갱신하고, Windows 브리지 방화벽은 현재 WSL 주소 대역으로 제한합니다.
+LiteLLM, Headroom, Langfuse, VaultStaticSecret, Alloy, Langfuse 저장소 경보는 `clusters/wsl/apps/catalog/`에서 배포합니다.
 
 Tailscale Ingress로 `litellm.tail5389e9.ts.net`과 `langfuse.tail5389e9.ts.net`을 제공합니다. 두 UI는 Authentik OIDC를 사용하고, LiteLLM API는 별도의 virtual key로 인증합니다. LiteLLM의 Headroom callback은 `coder`, `iq_3s` 요청을 기존 Windows llama-swap으로 전달하기 전에 메시지를 압축합니다. LiteLLM은 OTLP telemetry를 Alloy로 보내고, Alloy는 메트릭만 Prometheus에 씁니다.
 
-> **Langfuse trace 전송은 현재 꺼져 있습니다.** `monitoring-alloy` 카탈로그에는 trace 출력이 없어 LiteLLM이 보낸 trace는 Langfuse에 도달하지 않습니다(커밋 `2eec578`에서 제거).
+> **Langfuse에는 메타데이터만 보냅니다.** LiteLLM의 `langfuse` callback이 trace를 직접 보내고, `turn_off_message_logging: true`로 프롬프트와 응답 본문은 어떤 callback에도 기록하지 않습니다. Alloy를 거치는 OTel trace 경로는 계속 꺼져 있습니다(커밋 `2eec578`).
 
-Langfuse에 trace를 넣으면 프롬프트와 응답 내용이 포함될 수 있습니다. Langfuse OSS self-hosted 구성은 기본적으로 trace를 자동 만료하지 않으므로 ClickHouse PVC 사용량을 감시합니다. `LangfusePersistentVolumeNearlyFull` 경보는 Langfuse PVC가 85% 이상 찼을 때 발생합니다.
+본문을 다시 기록하도록 바꾸면 이미지(base64)를 포함한 프롬프트가 Langfuse에 저장됩니다. Langfuse OSS self-hosted 구성은 기본적으로 trace를 자동 만료하지 않으므로 ClickHouse PVC 사용량을 감시합니다. `LangfusePersistentVolumeNearlyFull` 경보는 Langfuse PVC가 85% 이상 찼을 때 발생합니다.
 
 ## 최초 설치
 
 1. WSL Ubuntu에서 최신 저장소를 받은 뒤 `sudo bash scripts/bootstrap-ai-vault.sh`를 실행합니다. Vault admin token은 숨김 입력합니다. 스크립트는 앱 암호화 키, DB 암호, LiteLLM master key, 브리지 토큰, Authentik OAuth client secrets를 생성해 Vault에 넣습니다. 값은 터미널에 표시하지 않습니다. Langfuse 전용 Authentik secret은 `ai/langfuse-auth`에 별도로 저장하고, Authentik namespace에서만 공유되는 클라이언트 secret 경로를 Langfuse에 복제하지 않습니다. `ai/langfuse` 또는 `ai/litellm` 경로가 이미 있으면 회전을 막기 위해 초기화를 중단합니다.
 
-   The initial bootstrap also stores nonfunctional placeholder credentials for the Langfuse exporter. The current Alloy configuration does not read them (trace export was removed), so replacing them in step 4 is only needed if trace export is restored.
+   처음 bootstrap은 `kv/ai/langfuse-exporter`에 동작하지 않는 자리표시 키를 넣습니다. 4단계에서 실제 프로젝트 키로 바꿔야 LiteLLM이 Langfuse에 trace를 보냅니다.
 
 2. LiteLLM Helm chart와 공식 이미지는 `docker.litellm.ai/berriai` 미러에서 가져옵니다. Headroom callback을 포함한 이미지는 WSL의 Buildah로 빌드한 뒤 K3s containerd에 직접 가져옵니다. Docker Engine과 GHCR은 필요하지 않습니다. 새 호스트는 `bootstrap-argocd.yml`이 Argo CD root Application을 적용하기 전에 이미지를 빌드합니다. 실행 중인 WSL 호스트에서 다시 빌드하려면 다음을 실행합니다.
 
@@ -33,7 +34,7 @@ Langfuse에 trace를 넣으면 프롬프트와 응답 내용이 포함될 수 �
 
 3. Argo CD는 앱들을 자동 동기화합니다. ClickHouse Operator와 AI Vault/VSO 자격 증명 등 선행 리소스가 먼저 Ready인지 확인하고, VaultStaticSecret이 Ready가 될 때까지 기다립니다. 의존성 리소스가 아직 없으면 sync retry를 확인합니다. LiteLLM DB 스키마 migration은 Argo CD PreSync hook으로 동기화할 때 실행됩니다.
 
-4. Langfuse UI에서 사용자와 프로젝트를 만들고 프로젝트 API key를 발급합니다. 다음 명령은 키를 숨겨 입력받아 Vault에 저장합니다. 현재 Alloy는 이 키를 사용하지 않습니다. 키 생성 절차와 서비스 검증은 [`service-checks.md`](service-checks.md)를 참고합니다.
+4. Langfuse UI에서 사용자와 프로젝트를 만들고 프로젝트 API key를 발급합니다. 다음 명령은 키를 숨겨 입력받아 Vault에 저장합니다. 저장한 뒤 `sudo bash scripts/litellm-service-keys.sh`를 실행하면 이 키가 `kv/ai/litellm`에 복사되어 LiteLLM의 Langfuse callback이 사용합니다. Alloy는 이 키를 사용하지 않습니다. 키 생성 절차와 서비스 검증은 [`service-checks.md`](service-checks.md)를 참고합니다.
 
    ```bash
    sudo bash scripts/bootstrap-ai-vault.sh --langfuse-project-keys
@@ -51,9 +52,28 @@ LiteLLM에는 `coder`, `iq_3s`, `qwen4` 별칭이 설정됩니다. 클라이언�
 
 커스텀 LiteLLM 이미지의 `headroom_proxy_callback.instance`가 `HeadroomCallback` 인스턴스를 제공합니다. callback 오류가 나면 Headroom은 원본 메시지를 전달하는 fail-open 동작을 하므로 운영 로그에서 callback 오류를 살펴봅니다.
 
-## Langfuse 사용자와 세션 추적
+## 서비스별 키와 사용량
 
-LiteLLM 설정은 요청 `metadata`의 `trace_user_id`, `session_id`를 OTel 속성으로 내보낼 수 있게 남아 있습니다. 이 값을 Langfuse의 `user.id`, `session.id`로 바꾸던 Alloy 변환은 trace 전송과 함께 제거되었으므로 지금은 Langfuse에서 사용자·세션 추적이 되지 않습니다.
+로컬 LLM을 쓰는 서비스는 각자 LiteLLM virtual key를 하나씩 씁니다. 키 alias는 서비스 이름이고, 모든 모델(`all-proxy-models`)을 쓸 수 있으며, `service:<이름>` 태그가 붙습니다. LiteLLM UI의 Usage 화면에서 키별 토큰 수를 보고, Langfuse에서는 trace의 key alias와 태그로 서비스를 나눕니다. 로컬 모델 단가는 0이라 spend는 0으로 표시됩니다.
+
+| 서비스 | Vault 경로 / 필드 |
+|---|---|
+| graphiti | `kv/mcp/graphiti` `OPENAI_API_KEY` |
+| watch-skill | `kv/ai/watch-skill` `WATCHSKILL_CUSTOM_API_KEY` |
+| snowball | `kv/ai/snowball-runner` `LITELLM_API_KEY` |
+| graphify | `kv/ai/graphify` `OPENAI_API_KEY` |
+| comfyui-studio | `kv/ai/comfyui-studio` `LITELLM_API_KEY` |
+
+키 발급과 갱신은 한 스크립트로 합니다. 이미 Vault에 있는 키는 재사용하고, 다른 필드는 건드리지 않습니다(`kv patch`). 같은 스크립트가 Langfuse 프로젝트 키를 `kv/ai/litellm`에 복사해 LiteLLM callback이 쓰게 합니다.
+
+```bash
+sudo bash scripts/litellm-service-keys.sh            # 전체
+sudo bash scripts/litellm-service-keys.sh graphify   # 하나만
+```
+
+새 서비스는 스크립트의 `SERVICES`에 한 줄을 추가하고, 그 서비스 Pod에 VaultStaticSecret을 연결합니다. 공통 클라이언트 라이브러리는 없습니다. 서비스는 `http://litellm.litellm.svc.cluster.local:4000/v1`(tailnet 밖에서는 `https://litellm.tail5389e9.ts.net/v1`)과 자기 키만 설정합니다.
+
+예전 llama-swap 모델 id(`strata-iq3s`, `strata-coder`, `strata-qwen4`)는 `router_settings.model_group_alias`로 숨은 별칭을 둡니다.
 
 ## 관측과 백업
 

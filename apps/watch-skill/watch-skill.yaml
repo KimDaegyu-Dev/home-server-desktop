@@ -370,6 +370,13 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: mcp
+        # Snowball 실행기가 소화하기 전에 영상을 본다. 토큰은 인증 프록시가 확인한다.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: snowball
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: snowball-runner
       ports:
         - protocol: TCP
           port: 8748

@@ -2,8 +2,16 @@
 # Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, 원하면 Claude 토큰을 kv/ai/snowball-runner에 넣는다.
 # 클러스터 실행기는 LiteLLM 키(LITELLM_API_KEY)로 로컬 모델을 쓴다. Claude 토큰은 없어도 된다. 물으면 Enter로 건너뛴다.
 # 정책은 kv/ai/snowball-runner와 watch-skill의 토큰(kv/mcp/watch-skill)을 읽게 한다.
-# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh
+# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh [--init-json <vault operator init의 JSON 파일>]
+#   --init-json을 주면 관리자 토큰을 묻지 않고 그 파일의 root_token을 쓰고, Claude 토큰도 묻지 않는다(저장된 것을 그대로 둔다).
+#   예: sudo bash scripts/bootstrap-snowball-vault.sh --init-json /home/eorbr/vault-init.json
 set -euo pipefail
+
+init_json=""
+if [[ "${1:-}" == "--init-json" ]]; then
+  init_json="${2:-}"
+  [[ -f "$init_json" ]] || { echo "No such file: $init_json" >&2; exit 1; }
+fi
 set +x
 
 [[ $EUID -eq 0 ]] || { echo "Run inside Ubuntu with sudo." >&2; exit 1; }
@@ -21,10 +29,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-read -r -s -p "Vault admin token (hidden): " VAULT_TOKEN
-echo
-printf '%s' "$VAULT_TOKEN" >"$tmp/token"
-unset VAULT_TOKEN
+if [[ -n "$init_json" ]]; then
+  # 토큰을 화면이나 명령줄에 내지 않고 바로 임시 파일로 옮긴다.
+  python3 - "$init_json" "$tmp/token" <<'PY'
+import json, sys
+token = json.load(open(sys.argv[1])).get("root_token")
+if not isinstance(token, str) or not token.strip():
+    raise SystemExit("The file has no root_token.")
+open(sys.argv[2], "w").write(token.strip())
+PY
+else
+  read -r -s -p "Vault admin token (hidden): " VAULT_TOKEN
+  echo
+  printf '%s' "$VAULT_TOKEN" >"$tmp/token"
+  unset VAULT_TOKEN
+fi
 chmod 0600 "$tmp/token"
 k3s kubectl cp "$tmp/token" "vault/vault-0:$pod_token" >/dev/null
 
@@ -50,7 +69,9 @@ raise SystemExit(0 if isinstance(token, str) and len(token) >= 40 else 1)
 PY
 fi
 
-if [[ "$have_existing" == 1 ]]; then
+if [[ -n "$init_json" ]]; then
+  CLAUDE_TOKEN=""
+elif [[ "$have_existing" == 1 ]]; then
   read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter keeps the stored one): " CLAUDE_TOKEN
 else
   read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter skips; the cluster runner uses LiteLLM): " CLAUDE_TOKEN

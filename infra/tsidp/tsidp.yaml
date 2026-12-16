@@ -1,0 +1,77 @@
+# Tailscale's OIDC identity provider. It identifies the caller from the
+# tailnet connection, so Authentik can sign tailnet users in without a prompt.
+# The local port listens on the pod's loopback only; scripts/bootstrap-tsidp-client.sh
+# reaches it with kubectl port-forward to register the Authentik client.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  name: tsidp-state
+  namespace: tailscale
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tsidp
+  namespace: tailscale
+  labels:
+    app.kubernetes.io/name: tsidp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tsidp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tsidp
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: tsidp
+          image: ghcr.io/tailscale/tsidp:v0.0.23@sha256:04c835d541f50e229297ffb56f67fce8d8add6b25f7d6b6a368436294964debe
+          env:
+            - name: TAILSCALE_USE_WIP_CODE
+              value: "1"
+            - name: TS_HOSTNAME
+              value: idp
+            - name: TS_STATE_DIR
+              value: /data
+            - name: TS_ADVERTISE_TAGS
+              value: tag:k8s
+            - name: TS_AUTHKEY_FILE
+              value: /authkey/authkey
+            - name: TSIDP_LOCAL_PORT
+              value: "8080"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: authkey
+              mountPath: /authkey
+              readOnly: true
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: tsidp-state
+        - name: authkey
+          secret:
+            secretName: tsidp-authkey

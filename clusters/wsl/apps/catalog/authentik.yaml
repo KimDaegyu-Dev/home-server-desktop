@@ -81,6 +81,18 @@ spec:
                   name: authentik-sso-clients
                   key: mcpproxy_client_secret
                   optional: true
+            - name: AUTHENTIK_TSIDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-tsidp-client
+                  key: client_id
+                  optional: true
+            - name: AUTHENTIK_TSIDP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-tsidp-client
+                  key: client_secret
+                  optional: true
         worker:
           replicas: 1
           env:
@@ -126,6 +138,18 @@ spec:
                 secretKeyRef:
                   name: authentik-sso-clients
                   key: mcpproxy_client_secret
+                  optional: true
+            - name: AUTHENTIK_TSIDP_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-tsidp-client
+                  key: client_id
+                  optional: true
+            - name: AUTHENTIK_TSIDP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-tsidp-client
+                  key: client_secret
                   optional: true
   destination:
     server: https://kubernetes.default.svc

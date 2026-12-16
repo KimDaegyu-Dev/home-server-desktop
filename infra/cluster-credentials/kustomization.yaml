@@ -17,10 +17,12 @@ resources:
   - grafana-oidc.yaml
   - argocd-oidc.yaml
   - grafana-mcp-credentials.yaml
+  - authentik-tsidp-client.yaml
 configMapGenerator:
   - name: authentik-sso-blueprints
     namespace: authentik
     files:
       - authentik-sso.yaml
+      - authentik-tsidp.yaml
 generatorOptions:
   disableNameSuffixHash: true

@@ -1,0 +1,26 @@
+# tsidp joins the tailnet as its own node (idp.<tailnet>.ts.net) with the
+# Tailscale Operator's OAuth client. The client may create tag:k8s devices,
+# which users can already reach on 443, so no tailnet policy change is needed.
+# The query string makes the node persistent instead of ephemeral.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: tsidp-authkey
+  namespace: tailscale
+spec:
+  vaultAuthRef: tailscale-operator
+  mount: kv
+  path: tailscale/operator
+  type: kv-v2
+  refreshAfter: 1h
+  hmacSecretData: true
+  destination:
+    create: true
+    name: tsidp-authkey
+    overwrite: true
+    transformation:
+      excludes:
+        - ".*"
+      templates:
+        authkey:
+          text: '{{ get .Secrets "client_secret" }}?ephemeral=false&preauthorized=true'

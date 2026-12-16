@@ -80,3 +80,19 @@ sudo bash ./scripts/bootstrap-grafana-mcp.sh --token-file /home/eorbr/vault-init
 ```
 
 The MCP caller token is stored at `kv/monitoring/grafana-mcp`, field `mcp_server_token`. The service-account token is stored beside it and synchronized only into the MCP namespace. Do not put either token in Git. MCPProxy supplies the caller token itself.
+
+## Tailscale sign-in (tsidp)
+
+`infra/tsidp` runs Tailscale's OIDC identity provider as the tailnet node `idp.tail5389e9.ts.net`. tsidp identifies the browser from its tailnet connection, so signing in to Authentik through it needs no password. It joins the tailnet with the Tailscale Operator's OAuth client as a `tag:k8s` device, which users can already reach on 443, so no tailnet policy change is needed. Its state (node key, signing key, registered clients) is on the `tsidp-state` PVC.
+
+Authentik pods reach `idp.tail5389e9.ts.net` the same way Vault reaches Authentik: MagicDNS through the WSL host to the Windows Tailscale client.
+
+After the `tsidp` Application is Healthy, register Authentik as a tsidp client:
+
+```bash
+sudo bash ./scripts/bootstrap-tsidp-client.sh --token-file /home/eorbr/vault-init.json
+```
+
+The script registers the client through tsidp's loopback-only port with `kubectl port-forward`, stores it in `kv/authentik/tsidp-client`, and VSO restarts Authentik with it. The `home-server-tailscale-source` blueprint then creates the `tailscale` OAuth source and shows it on the login page.
+
+The source has no enrollment flow and matches users by the tsidp subject (the Tailscale user ID). Link it once: sign in as `akadmin` with the password, open Settings → Connected services, and connect Tailscale. Tailscale logins from tagged devices have no user identity and cannot sign in. The password login at `/if/flow/default-authentication-flow/` stays available for recovery.

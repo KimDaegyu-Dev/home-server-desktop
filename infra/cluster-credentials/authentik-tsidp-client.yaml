@@ -1,0 +1,23 @@
+# Authentik's OIDC client at tsidp, registered by scripts/bootstrap-tsidp-client.sh.
+# Kept apart from authentik/sso-clients, which --rotate-secrets rewrites whole.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: authentik-tsidp-client
+  namespace: authentik
+spec:
+  vaultAuthRef: authentik
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: authentik-server
+    - kind: Deployment
+      name: authentik-worker
+  mount: kv
+  path: authentik/tsidp-client
+  type: kv-v2
+  refreshAfter: 1h
+  hmacSecretData: true
+  destination:
+    create: true
+    name: authentik-tsidp-client
+    overwrite: true

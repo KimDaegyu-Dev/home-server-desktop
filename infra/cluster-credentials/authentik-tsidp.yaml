@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Sign in to Authentik with the tailnet identity from tsidp (infra/tsidp).
+# This file is its own blueprint so that a failure here (for example before the
+# tsidp client exists in Vault) cannot block home-server-sso-applications.
+version: 1
+metadata:
+  name: home-server-tailscale-source
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  # Logins that come back from a source use this stage. Authentik's default
+  # blueprint creates it without attrs, so this value is not overwritten.
+  - model: authentik_stages_user_login.userloginstage
+    id: default-source-authentication-login
+    identifiers:
+      name: default-source-authentication-login
+    attrs:
+      session_duration: days=7
+
+  # No enrollment flow: only a Tailscale user already linked to an Authentik
+  # account (Settings > Connected services) can sign in. Matching is on the
+  # tsidp subject (the Tailscale user ID), not on email.
+  - model: authentik_sources_oauth.oauthsource
+    id: tailscale-source
+    identifiers:
+      slug: tailscale
+    attrs:
+      name: Tailscale
+      enabled: true
+      provider_type: openidconnect
+      consumer_key: !Env AUTHENTIK_TSIDP_CLIENT_ID
+      consumer_secret: !Env AUTHENTIK_TSIDP_CLIENT_SECRET
+      authorization_url: https://idp.tail5389e9.ts.net/authorize
+      access_token_url: https://idp.tail5389e9.ts.net/token
+      profile_url: https://idp.tail5389e9.ts.net/userinfo
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
+      enrollment_flow: null
+      user_matching_mode: identifier
+      policy_engine_mode: any
+
+  # Show "Tailscale" on the normal login page next to the password form.
+  - model: authentik_stages_identification.identificationstage
+    id: default-authentication-identification
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      sources:
+        - !KeyOf tailscale-source

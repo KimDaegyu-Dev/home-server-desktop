@@ -65,6 +65,8 @@ sudo bash ./scripts/bootstrap-sso-vault.sh --token-file /home/eorbr/vault-init.j
 
 The script forces Vault Secrets Operator to refresh the Kubernetes secrets, updates Authentik's write-only OAuth provider secrets, and restarts Grafana and Argo CD so they load the new values. Authentik blueprint reconciliation does not update an existing provider's write-only client secret.
 
+Authentik login sessions last 7 days and survive browser restarts; ticking "Stay signed in" on the login page adds another 7 days. Both values are set on `default-authentication-login` in the SSO blueprint. Vault OIDC tokens have a 7-day TTL and max TTL; after changing the role in the script, rerun it with `--configure-only` to apply.
+
 Wait for Authentik, Grafana, and Argo CD to reload their OIDC configuration. Sign in to Grafana or Argo CD with the Authentik button. In Vault, choose the `oidc` auth method and role `home-server-admin`. Keep local login as a break-glass path until each SSO flow has been verified.
 
 ## Grafana MCP

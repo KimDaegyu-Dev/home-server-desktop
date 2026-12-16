@@ -1,5 +1,5 @@
 # Snowball 실행기: 앱 서버의 작업 큐에서 일을 꺼내 Claude Code로 돌리고, 결과를 content/에 쓴다.
-# Claude 구독 토큰은 Vault의 kv/ai/snowball-runner에 둔다. `sudo bash scripts/bootstrap-snowball-vault.sh`로 넣는다.
+# 모델 키(LiteLLM 가상 키)는 Vault의 kv/ai/snowball-runner에 LITELLM_API_KEY로 둔다. 정책은 `sudo bash scripts/bootstrap-snowball-vault.sh`가 만든다.
 # 토큰이 없는 동안 실행기는 작업을 꺼내지 않고 쉰다.
 apiVersion: v1
 kind: ServiceAccount
@@ -45,9 +45,9 @@ spec:
     transformation:
       excludes:
         - .*
+      # Claude 구독 토큰(CLAUDE_CODE_OAUTH_TOKEN)은 싣지 않는다. 클러스터 실행기는 LiteLLM 키만 쓰고, Vault에 토큰이 없어
+      # 빈 값이 실렸다. 빈 값이 든 동안 VSO는 갱신(1시간)마다 바뀐 것으로 보고 실행기를 다시 띄워 도는 작업을 끊었다(2026-12-16).
       templates:
-        CLAUDE_CODE_OAUTH_TOKEN:
-          text: '{{- get .Secrets "CLAUDE_CODE_OAUTH_TOKEN" -}}'
         # LiteLLM 가상 키. 실행기의 Claude Code가 Strata 모델을 부를 때 쓴다.
         ANTHROPIC_AUTH_TOKEN:
           text: '{{- get .Secrets "LITELLM_API_KEY" -}}'
@@ -122,12 +122,6 @@ spec:
               value: /work
             - name: HOME
               value: /home/runner
-            - name: CLAUDE_CODE_OAUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: snowball-runner-claude
-                  key: CLAUDE_CODE_OAUTH_TOKEN
-                  optional: true
             # Claude Code를 Anthropic 대신 클러스터 안의 LiteLLM으로 보내 집 컴퓨터의 Strata 모델을 쓴다.
             - name: ANTHROPIC_BASE_URL
               value: http://litellm.litellm.svc.cluster.local:4000

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Snowball 실행기가 쓰는 Claude 토큰을 Vault에 넣고, VSO가 읽을 정책과 역할을 만든다.
-# 먼저 `claude setup-token`으로 오래 쓰는 토큰을 만든 뒤 이 스크립트를 돌린다.
+# Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, 원하면 Claude 토큰을 kv/ai/snowball-runner에 넣는다.
+# 클러스터 실행기는 LiteLLM 키(LITELLM_API_KEY)로 로컬 모델을 쓴다. Claude 토큰은 없어도 된다. 물으면 Enter로 건너뛴다.
+# 정책은 kv/ai/snowball-runner와 watch-skill의 토큰(kv/mcp/watch-skill)을 읽게 한다.
 # 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh
 set -euo pipefail
 set +x
@@ -39,7 +40,9 @@ fi
 unset vault_status
 
 have_existing=0
+have_path=0
 if vault_cmd kv get -format=json -mount=kv ai/snowball-runner >"$tmp/current.json" 2>/dev/null; then
+  have_path=1
   python3 - "$tmp/current.json" <<'PY' && have_existing=1
 import json, sys
 with open(sys.argv[1]) as f: token = json.load(f)["data"]["data"].get("CLAUDE_CODE_OAUTH_TOKEN")
@@ -50,7 +53,7 @@ fi
 if [[ "$have_existing" == 1 ]]; then
   read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter keeps the stored one): " CLAUDE_TOKEN
 else
-  read -r -s -p "Claude token from 'claude setup-token' (hidden): " CLAUDE_TOKEN
+  read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter skips; the cluster runner uses LiteLLM): " CLAUDE_TOKEN
 fi
 echo
 printf '%s' "$CLAUDE_TOKEN" >"$tmp/claude-token"
@@ -67,10 +70,13 @@ with open(sys.argv[2], "w") as f: json.dump({"CLAUDE_CODE_OAUTH_TOKEN": token}, 
 PY
   chmod 0600 "$tmp/payload.json"
   k3s kubectl cp "$tmp/payload.json" "vault/vault-0:$pod_payload" >/dev/null
-  vault_cmd kv put -mount=kv ai/snowball-runner "@$pod_payload" >/dev/null
-elif [[ "$have_existing" != 1 ]]; then
-  echo "No token given and none stored; nothing was changed." >&2
-  exit 1
+  # patch는 같은 자리의 다른 키(LITELLM_API_KEY)를 지키고 토큰만 바꾼다. put은 자리 전체를 갈아 끼운다.
+  if [[ "$have_path" == 1 ]]; then
+    vault_cmd kv patch -mount=kv ai/snowball-runner "@$pod_payload" >/dev/null
+  else
+    vault_cmd kv put -mount=kv ai/snowball-runner "@$pod_payload" >/dev/null
+  fi
+  stored_token=1
 fi
 
 cat >"$tmp/policy.hcl" <<'POLICY'
@@ -95,12 +101,20 @@ if k3s kubectl -n snowball get vaultstaticsecret snowball-runner-claude >/dev/nu
     sleep 2
   done
   if [[ "${ready:-}" != "True" ]]; then
-    echo "The token was stored, but snowball/snowball-runner-claude did not become Ready." >&2
+    echo "The policy was written, but snowball/snowball-runner-claude did not become Ready." >&2
     exit 1
   fi
   # 실행기는 토큰을 시작할 때 한 번 읽는다. 새 토큰으로 다시 띄운다.
   k3s kubectl -n snowball rollout restart deployment/snowball-runner >/dev/null 2>&1 || true
 fi
 
-echo "Stored the Snowball runner's Claude token in kv/ai/snowball-runner. The value was not printed."
+# watch-skill 토큰은 정책이 생긴 뒤에야 읽힌다. 기다리지 않고 바로 다시 읽게 한다.
+k3s kubectl -n snowball annotate vaultstaticsecret snowball-runner-watch-skill "force-sync=$(date +%s)" --overwrite >/dev/null 2>&1 || true
+
+if [[ "${stored_token:-0}" == 1 ]]; then
+  echo "Stored the Snowball runner's Claude token in kv/ai/snowball-runner. The value was not printed."
+else
+  echo "Left kv/ai/snowball-runner unchanged."
+fi
+echo "Updated the snowball-vso policy (kv/ai/snowball-runner, kv/mcp/watch-skill)."
 echo "Check the runner with: sudo k3s kubectl -n snowball logs deployment/snowball-runner --tail=5"

@@ -75,6 +75,8 @@ fi
 
 cat >"$tmp/policy.hcl" <<'POLICY'
 path "kv/data/ai/snowball-runner" { capabilities = ["read"] }
+# 소화하기 전에 찾아 모으는 실행기가 watch-skill MCP에 붙을 때 쓰는 토큰. watch-skill이 쓰는 것과 같은 값이다.
+path "kv/data/mcp/watch-skill" { capabilities = ["read"] }
 POLICY
 chmod 0600 "$tmp/policy.hcl"
 k3s kubectl cp "$tmp/policy.hcl" "vault/vault-0:$pod_policy" >/dev/null

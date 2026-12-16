@@ -53,6 +53,35 @@ spec:
           text: '{{- get .Secrets "LITELLM_API_KEY" -}}'
       excludeRaw: true
 ---
+# 찾아 모으는 실행기가 watch-skill MCP에 붙을 때 쓰는 토큰. watch-skill과 같은 Vault 값을 읽는다.
+# 읽을 권한은 `sudo bash scripts/bootstrap-snowball-vault.sh`가 snowball-vso 정책에 더한다. 그 전에는 비어 있고, 실행기는 영상 보기 없이 검색만 한다.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: snowball-runner-watch-skill
+  namespace: snowball
+spec:
+  vaultAuthRef: snowball
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: snowball-runner
+  mount: kv
+  path: mcp/watch-skill
+  type: kv-v2
+  refreshAfter: 1h
+  hmacSecretData: true
+  destination:
+    create: true
+    name: snowball-runner-watch-skill
+    overwrite: true
+    transformation:
+      excludes:
+        - .*
+      templates:
+        WATCHSKILL_MCP_TOKEN:
+          text: '{{- get .Secrets "WATCHSKILL_MCP_TOKEN" -}}'
+      excludeRaw: true
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -82,7 +111,7 @@ spec:
       containers:
         - name: runner
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
-          image: localhost/home-server/snowball-runner:0.16.1
+          image: localhost/home-server/snowball-runner:0.17.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SNOWBALL_API_URL
@@ -116,6 +145,17 @@ spec:
               value: iq_3s
             - name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
               value: "1"
+            # 소화하기 전에 찾아 모으는 실행기(claude-code-research)의 도구 서버. 검색 주소가 있어야 켜진다.
+            - name: SNOWBALL_SEARCH_MCP_URL
+              value: http://searxng-mcp.mcp.svc.cluster.local:8090/mcp
+            - name: SNOWBALL_WATCH_MCP_URL
+              value: http://watch-skill.watch-skill.svc.cluster.local:8748/mcp
+            - name: SNOWBALL_WATCH_MCP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: snowball-runner-watch-skill
+                  key: WATCHSKILL_MCP_TOKEN
+                  optional: true
           volumeMounts:
             - name: content
               mountPath: /content
@@ -152,7 +192,7 @@ spec:
         - name: tmp
           emptyDir: {}
 ---
-# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, 클러스터 밖의 HTTPS(Claude)뿐이다.
+# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, LiteLLM, 검색·영상 도구 서버, 클러스터 밖의 HTTPS뿐이다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -191,6 +231,26 @@ spec:
       ports:
         - protocol: TCP
           port: 4000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: searxng-mcp
+      ports:
+        - protocol: TCP
+          port: 8090
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: watch-skill
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: watch-skill
+      ports:
+        - protocol: TCP
+          port: 8748
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

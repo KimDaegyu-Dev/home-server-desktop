@@ -115,6 +115,13 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: mcpproxy
+        # Snowball 실행기가 소화하기 전에 자료를 찾는다.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: snowball
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: snowball-runner
       ports:
         - protocol: TCP
           port: 8090

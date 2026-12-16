@@ -5,6 +5,18 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
+  # Authentik's default blueprint creates this stage without attrs, so these values are not overwritten.
+  # session_duration keeps the login across browser restarts; a non-zero remember_me_offset shows the
+  # "Stay signed in" checkbox and adds that much time when it is ticked.
+  - model: authentik_stages_user_login.userloginstage
+    id: default-authentication-login
+    identifiers:
+      name: default-authentication-login
+    attrs:
+      session_duration: days=7
+      remember_me_offset: days=7
+    state: present
+
   - model: authentik_providers_oauth2.oauth2provider
     id: grafana-oauth-provider
     identifiers:

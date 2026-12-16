@@ -193,7 +193,7 @@ k3s kubectl exec -n vault vault-0 -- rm -f "${pod_policy}" >/dev/null 2>&1 || tr
 pod_policy=""
 vault_role_file="$(mktemp /dev/shm/vault-oidc-role.XXXXXX.json)"
 chmod 0600 "${vault_role_file}"
-python3 -c 'import json,sys; json.dump({"role_type":"oidc","user_claim":"preferred_username","bound_audiences":["vault"],"bound_claims":{"preferred_username":["akadmin"]},"groups_claim":"groups","token_policies":["home-server-oidc-admin"],"allowed_redirect_uris":["https://vault.tail5389e9.ts.net/ui/vault/auth/oidc/oidc/callback","http://localhost:8250/oidc/callback"],"oidc_scopes":["openid","profile","email"],"ttl":"1h"},open(sys.argv[1],"w"))' "${vault_role_file}"
+python3 -c 'import json,sys; json.dump({"role_type":"oidc","user_claim":"preferred_username","bound_audiences":["vault"],"bound_claims":{"preferred_username":["akadmin"]},"groups_claim":"groups","token_policies":["home-server-oidc-admin"],"allowed_redirect_uris":["https://vault.tail5389e9.ts.net/ui/vault/auth/oidc/oidc/callback","http://localhost:8250/oidc/callback"],"oidc_scopes":["openid","profile","email"],"ttl":"7d","max_ttl":"7d"},open(sys.argv[1],"w"))' "${vault_role_file}"
 pod_role="/tmp/vault-oidc-role-$(date +%s)-$$.json"
 k3s kubectl cp "${vault_role_file}" "vault/vault-0:${pod_role}"
 vault_cmd write auth/oidc/role/home-server-admin "@${pod_role}" >/dev/null

@@ -1,17 +1,33 @@
 #!/usr/bin/env bash
-# Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, 원하면 Claude 토큰을 kv/ai/snowball-runner에 넣는다.
-# 클러스터 실행기는 LiteLLM 키(LITELLM_API_KEY)로 로컬 모델을 쓴다. Claude 토큰은 없어도 된다. 물으면 Enter로 건너뛴다.
+# Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, Claude 계정을 kv/ai/snowball-runner에 넣거나 뺀다.
 # 정책은 kv/ai/snowball-runner와 watch-skill의 토큰(kv/mcp/watch-skill)을 읽게 한다.
-# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh [--init-json <vault operator init의 JSON 파일>]
-#   --init-json을 주면 관리자 토큰을 묻지 않고 그 파일의 root_token을 쓰고, Claude 토큰도 묻지 않는다(저장된 것을 그대로 둔다).
-#   예: sudo bash scripts/bootstrap-snowball-vault.sh --init-json /home/eorbr/vault-init.json
+# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh [--init-json <파일>] [--account <계정>]... [--remove-account <계정>]...
+#   계정은 plan:<이름>(구독. 값은 claude setup-token이 준 토큰)이나 api:<이름>(API 키)이다. 이름은 소문자, 숫자, 밑줄로 짓는다.
+#   --account는 여러 번 줄 수 있고, 계정마다 값을 숨겨서 묻는다. 같은 계정을 다시 주면 값을 바꾼다.
+#   예: sudo bash scripts/bootstrap-snowball-vault.sh --account plan:main --account plan:work --account api:main
+#   --init-json을 주면 관리자 토큰을 묻지 않고 vault operator init의 JSON 파일에 있는 root_token을 쓴다.
 set -euo pipefail
 
+usage() { echo "Usage: $0 [--init-json FILE] [--account plan:NAME|api:NAME]... [--remove-account plan:NAME|api:NAME]..." >&2; exit 1; }
+
 init_json=""
-if [[ "${1:-}" == "--init-json" ]]; then
-  init_json="${2:-}"
-  [[ -f "$init_json" ]] || { echo "No such file: $init_json" >&2; exit 1; }
-fi
+accounts=()
+removed=()
+while [[ $# -gt 0 ]]; do
+  [[ -n "${2:-}" ]] || usage
+  case "$1" in
+    --init-json)
+      init_json="$2"
+      [[ -f "$init_json" ]] || { echo "No such file: $init_json" >&2; exit 1; }
+      ;;
+    --account | --remove-account)
+      [[ "$2" =~ ^(plan|api):[a-z0-9_]{1,40}$ ]] || { echo "Bad account name: $2 (use plan:name or api:name; lowercase letters, digits, _)" >&2; exit 1; }
+      if [[ "$1" == "--account" ]]; then accounts+=("$2"); else removed+=("$2"); fi
+      ;;
+    *) usage ;;
+  esac
+  shift 2
+done
 set +x
 
 [[ $EUID -eq 0 ]] || { echo "Run inside Ubuntu with sudo." >&2; exit 1; }
@@ -25,7 +41,7 @@ pod_payload="/tmp/snowball-payload-$(date +%s)-$$.json"
 cleanup() {
   k3s kubectl exec -n vault vault-0 -- rm -f "$pod_token" "$pod_policy" "$pod_payload" >/dev/null 2>&1 || true
   rm -rf "$tmp"
-  unset VAULT_TOKEN CLAUDE_TOKEN
+  unset VAULT_TOKEN SECRET
 }
 trap cleanup EXIT
 
@@ -58,46 +74,45 @@ if [[ -z "$vault_status" ]] || ! grep -q '"initialized"[[:space:]]*:[[:space:]]*
 fi
 unset vault_status
 
-have_existing=0
-have_path=0
-if vault_cmd kv get -format=json -mount=kv ai/snowball-runner >"$tmp/current.json" 2>/dev/null; then
-  have_path=1
-  python3 - "$tmp/current.json" <<'PY' && have_existing=1
-import json, sys
-with open(sys.argv[1]) as f: token = json.load(f)["data"]["data"].get("CLAUDE_CODE_OAUTH_TOKEN")
-raise SystemExit(0 if isinstance(token, str) and len(token) >= 40 else 1)
-PY
-fi
+# 계정마다 값을 묻는다. 값은 화면이나 명령줄에 내지 않고 임시 파일로만 옮긴다.
+: >"$tmp/changes"
+for account in "${accounts[@]}"; do
+  if [[ "$account" == plan:* ]]; then label="token from 'claude setup-token'"; else label="API key"; fi
+  read -r -s -p "$account: $label (hidden): " SECRET
+  echo
+  printf '%s\t%s\n' "$account" "$SECRET" >>"$tmp/changes"
+  unset SECRET
+done
+for account in "${removed[@]}"; do printf '%s\t\n' "$account" >>"$tmp/removed"; done
 
-if [[ -n "$init_json" ]]; then
-  CLAUDE_TOKEN=""
-elif [[ "$have_existing" == 1 ]]; then
-  read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter keeps the stored one): " CLAUDE_TOKEN
-else
-  read -r -s -p "Claude token from 'claude setup-token' (hidden, Enter skips; the cluster runner uses LiteLLM): " CLAUDE_TOKEN
-fi
-echo
-printf '%s' "$CLAUDE_TOKEN" >"$tmp/claude-token"
-unset CLAUDE_TOKEN
-chmod 0600 "$tmp/claude-token"
-
-if [[ -s "$tmp/claude-token" ]]; then
-  python3 - "$tmp/claude-token" "$tmp/payload.json" <<'PY'
+if [[ ${#accounts[@]} -gt 0 || ${#removed[@]} -gt 0 ]]; then
+  touch "$tmp/removed"
+  python3 - "$tmp/changes" "$tmp/removed" "$tmp/payload.json" <<'PY'
 import json, sys
-token = open(sys.argv[1]).read().strip()
-if len(token) < 40 or any(ch.isspace() for ch in token):
-    raise SystemExit("That does not look like a Claude token; nothing was stored.")
-with open(sys.argv[2], "w") as f: json.dump({"CLAUDE_CODE_OAUTH_TOKEN": token}, f)
+def key(account): return "CLAUDE_" + account.replace(":", "_").upper()
+PREFIX = {"plan": "sk-ant-oat", "api": "sk-ant-api"}
+out = {}
+for line in open(sys.argv[2]): out[key(line.split("\t")[0])] = None
+for line in open(sys.argv[1]):
+    account, secret = line.rstrip("\n").split("\t", 1)
+    secret = secret.strip()
+    kind = account.split(":")[0]
+    if len(secret) < 40 or any(ch.isspace() for ch in secret) or not secret.startswith(PREFIX[kind]):
+        raise SystemExit(f"{account}: expected a value that starts with {PREFIX[kind]}; nothing was stored.")
+    out[key(account)] = secret
+with open(sys.argv[3], "w") as f: json.dump(out, f)
 PY
   chmod 0600 "$tmp/payload.json"
   k3s kubectl cp "$tmp/payload.json" "vault/vault-0:$pod_payload" >/dev/null
-  # patch는 같은 자리의 다른 키(LITELLM_API_KEY)를 지키고 토큰만 바꾼다. put은 자리 전체를 갈아 끼운다.
-  if [[ "$have_path" == 1 ]]; then
+  # patch는 같은 자리의 다른 키(LITELLM_API_KEY, 다른 계정)를 지키고, null을 준 키는 지운다. put은 자리 전체를 갈아 끼운다.
+  if vault_cmd kv metadata get -mount=kv ai/snowball-runner >/dev/null 2>&1; then
     vault_cmd kv patch -mount=kv ai/snowball-runner "@$pod_payload" >/dev/null
-  else
+  elif [[ ${#removed[@]} -eq 0 ]]; then
     vault_cmd kv put -mount=kv ai/snowball-runner "@$pod_payload" >/dev/null
+  else
+    echo "kv/ai/snowball-runner does not exist, so there is nothing to remove." >&2
+    exit 1
   fi
-  stored_token=1
 fi
 
 cat >"$tmp/policy.hcl" <<'POLICY'
@@ -132,10 +147,7 @@ fi
 # watch-skill 토큰은 정책이 생긴 뒤에야 읽힌다. 기다리지 않고 바로 다시 읽게 한다.
 k3s kubectl -n snowball annotate vaultstaticsecret snowball-runner-watch-skill "force-sync=$(date +%s)" --overwrite >/dev/null 2>&1 || true
 
-if [[ "${stored_token:-0}" == 1 ]]; then
-  echo "Stored the Snowball runner's Claude token in kv/ai/snowball-runner. The value was not printed."
-else
-  echo "Left kv/ai/snowball-runner unchanged."
-fi
+[[ ${#accounts[@]} -eq 0 ]] || echo "Stored in kv/ai/snowball-runner: ${accounts[*]}. The values were not printed."
+[[ ${#removed[@]} -eq 0 ]] || echo "Removed from kv/ai/snowball-runner: ${removed[*]}."
 echo "Updated the snowball-vso policy (kv/ai/snowball-runner, kv/mcp/watch-skill)."
 echo "Check the runner with: sudo k3s kubectl -n snowball logs deployment/snowball-runner --tail=5"

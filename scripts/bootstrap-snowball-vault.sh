@@ -90,15 +90,22 @@ if [[ ${#accounts[@]} -gt 0 || ${#removed[@]} -gt 0 ]]; then
   python3 - "$tmp/changes" "$tmp/removed" "$tmp/payload.json" <<'PY'
 import json, sys
 def key(account): return "CLAUDE_" + account.replace(":", "_").upper()
-PREFIX = {"plan": "sk-ant-oat", "api": "sk-ant-api"}
+# API 키는 만든 곳에 따라 sk-ant-api, sk-ant-usr처럼 앞부분이 다르다. 구독 토큰과 관리 키를 잘못 넣은 것만 거른다.
+def problem(kind, secret):
+    if len(secret) < 40 or any(ch.isspace() for ch in secret): return "the value is too short or has spaces"
+    if kind == "plan" and not secret.startswith("sk-ant-oat"): return "expected a token from 'claude setup-token' (sk-ant-oat...)"
+    if kind == "api" and not secret.startswith("sk-ant-"): return "expected an API key (sk-ant-...)"
+    if kind == "api" and secret.startswith("sk-ant-oat"): return "this is a subscription token; use plan:NAME instead"
+    if kind == "api" and secret.startswith("sk-ant-admin"): return "this is an admin key, which cannot call models"
+    return None
 out = {}
 for line in open(sys.argv[2]): out[key(line.split("\t")[0])] = None
 for line in open(sys.argv[1]):
     account, secret = line.rstrip("\n").split("\t", 1)
     secret = secret.strip()
     kind = account.split(":")[0]
-    if len(secret) < 40 or any(ch.isspace() for ch in secret) or not secret.startswith(PREFIX[kind]):
-        raise SystemExit(f"{account}: expected a value that starts with {PREFIX[kind]}; nothing was stored.")
+    wrong = problem(kind, secret)
+    if wrong: raise SystemExit(f"{account}: {wrong}; nothing was stored.")
     out[key(account)] = secret
 with open(sys.argv[3], "w") as f: json.dump(out, f)
 PY

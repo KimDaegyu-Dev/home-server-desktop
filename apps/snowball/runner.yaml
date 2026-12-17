@@ -1,6 +1,7 @@
 # Snowball 실행기: 앱 서버의 작업 큐에서 일을 꺼내 Claude Code로 돌리고, 결과를 content/에 쓴다.
 # 모델 키(LiteLLM 가상 키)는 Vault의 kv/ai/snowball-runner에 LITELLM_API_KEY로 둔다. 정책은 `sudo bash scripts/bootstrap-snowball-vault.sh`가 만든다.
 # Claude 계정은 같은 자리에 CLAUDE_PLAN_<이름>(구독 토큰)이나 CLAUDE_API_<이름>(API 키)으로 둔다. 같은 스크립트의 --account로 넣는다.
+# GPU Control 토큰은 GPU_CONTROL_TOKEN으로 둔다. 같은 스크립트의 --gpu-control-token-file로 넣는다. 없으면 그림과 영상만 만들지 못한다.
 # 토큰이 없는 동안 실행기는 작업을 꺼내지 않고 쉰다.
 apiVersion: v1
 kind: ServiceAccount
@@ -49,6 +50,7 @@ spec:
       # 바뀐 것으로 보고 실행기를 다시 띄워 도는 작업을 끊는다(2026-12-16).
       includes:
         - ^CLAUDE_(PLAN|API)_[A-Z0-9_]+$
+        - ^GPU_CONTROL_TOKEN$
       templates:
         # LiteLLM 가상 키. 실행기의 Claude Code가 Strata 모델을 부를 때 쓴다.
         ANTHROPIC_AUTH_TOKEN:
@@ -113,9 +115,9 @@ spec:
       containers:
         - name: runner
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
-          image: localhost/home-server/snowball-runner:0.23.0
+          image: localhost/home-server/snowball-runner:0.24.0
           imagePullPolicy: IfNotPresent
-          # Claude 계정(CLAUDE_PLAN_*, CLAUDE_API_*). 실행기는 작업마다 고른 계정 하나만 claude에 넘긴다.
+          # Claude 계정(CLAUDE_PLAN_*, CLAUDE_API_*)과 GPU Control 토큰. 실행기는 작업마다 고른 계정 하나만 claude에 넘기고, GPU Control 토큰은 넘기지 않는다.
           envFrom:
             - secretRef:
                 name: snowball-runner-claude
@@ -157,7 +159,15 @@ spec:
                   name: snowball-runner-watch-skill
                   key: WATCHSKILL_MCP_TOKEN
                   optional: true
+            # 그림과 영상은 집 컴퓨터의 ComfyUI가 만든다. 작업은 GPU Control로만 넣고, 결과 파일은 아래 comfy-output에서 읽는다.
+            - name: GPU_CONTROL_URL
+              value: http://gpu-control:8790
+            - name: COMFY_OUTPUT_DIR
+              value: /comfy
           volumeMounts:
+            - name: comfy-output
+              mountPath: /comfy/snowball
+              readOnly: true
             - name: content
               mountPath: /content
             - name: work
@@ -185,6 +195,11 @@ spec:
           hostPath:
             path: /mnt/c/GitHub/Snowball/content
             type: Directory
+        # ComfyUI의 output 가운데 snowball 폴더만 읽기 전용으로 물린다. 다른 앱이 만든 것은 보이지 않는다.
+        - name: comfy-output
+          hostPath:
+            path: /mnt/c/Users/eorbr/ComfyUI-Installs/comfy 0.31.1/ComfyUI/output/snowball
+            type: DirectoryOrCreate
         - name: work
           emptyDir:
             sizeLimit: 2Gi
@@ -194,7 +209,7 @@ spec:
         - name: tmp
           emptyDir: {}
 ---
-# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, LiteLLM, 검색·영상 도구 서버, 클러스터 밖의 HTTPS뿐이다.
+# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, LiteLLM, 검색·영상 도구 서버, GPU Control, 클러스터 밖의 HTTPS뿐이다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -253,6 +268,18 @@ spec:
       ports:
         - protocol: TCP
           port: 8748
+    # Tailscale Operator가 gpu-control 서비스를 위해 띄운 프록시
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: gpu-control
+              tailscale.com/parent-resource-ns: snowball
+      ports:
+        - protocol: TCP
+          port: 8790
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

@@ -70,6 +70,16 @@ spec:
           jsonPointers:
             - /spec/externalName
       {{ end }}
+      {{ if eq .metadata.name "snowball" }}
+      ignoreDifferences:
+        # Same as llama-swap above: the Tailscale operator owns externalName.
+        - group: ""
+          kind: Service
+          name: gpu-control
+          namespace: snowball
+          jsonPointers:
+            - /spec/externalName
+      {{ end }}
       syncPolicy:
         automated:
           enabled: true
@@ -83,7 +93,7 @@ spec:
             maxDuration: 3m
         syncOptions:
           - CreateNamespace=true
-          {{ if or (eq .metadata.name "litellm") (eq .metadata.name "ai-observability") }}
+          {{ if or (eq .metadata.name "litellm") (eq .metadata.name "ai-observability") (eq .metadata.name "snowball") }}
           - RespectIgnoreDifferences=true
           {{ end }}
           {{ if eq .metadata.labels.serverSideApply "true" }}

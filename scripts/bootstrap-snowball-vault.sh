@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, Claude 계정을 kv/ai/snowball-runner에 넣거나 뺀다.
+# Snowball 실행기가 읽을 Vault 정책과 역할을 만들고, Claude 계정과 GPU Control 토큰을 kv/ai/snowball-runner에 넣거나 뺀다.
 # 정책은 kv/ai/snowball-runner와 watch-skill의 토큰(kv/mcp/watch-skill)을 읽게 한다.
-# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh [--init-json <파일>] [--account <계정>]... [--remove-account <계정>]...
+# 쓰는 법: sudo bash scripts/bootstrap-snowball-vault.sh [--init-json <파일>] [--account <계정>]... [--remove-account <계정>]... [--gpu-control-token-file <파일>]
 #   계정은 plan:<이름>(구독. 값은 claude setup-token이 준 토큰)이나 api:<이름>(API 키)이다. 이름은 소문자, 숫자, 밑줄로 짓는다.
 #   --account는 여러 번 줄 수 있고, 계정마다 값을 숨겨서 묻는다. 같은 계정을 다시 주면 값을 바꾼다.
 #   예: sudo bash scripts/bootstrap-snowball-vault.sh --account plan:main --account plan:work --account api:main
+#   --gpu-control-token-file은 그림과 영상을 만들 때 쓰는 GPU Control 토큰 파일이다. 값은 화면에 내지 않고 GPU_CONTROL_TOKEN으로 넣는다.
 #   --init-json을 주면 관리자 토큰을 묻지 않고 vault operator init의 JSON 파일에 있는 root_token을 쓴다.
 set -euo pipefail
 
-usage() { echo "Usage: $0 [--init-json FILE] [--account plan:NAME|api:NAME]... [--remove-account plan:NAME|api:NAME]..." >&2; exit 1; }
+usage() { echo "Usage: $0 [--init-json FILE] [--account plan:NAME|api:NAME]... [--remove-account plan:NAME|api:NAME]... [--gpu-control-token-file FILE]" >&2; exit 1; }
 
 init_json=""
+gpu_token_file=""
 accounts=()
 removed=()
 while [[ $# -gt 0 ]]; do
@@ -19,6 +21,10 @@ while [[ $# -gt 0 ]]; do
     --init-json)
       init_json="$2"
       [[ -f "$init_json" ]] || { echo "No such file: $init_json" >&2; exit 1; }
+      ;;
+    --gpu-control-token-file)
+      gpu_token_file="$2"
+      [[ -f "$gpu_token_file" ]] || { echo "No such file: $gpu_token_file" >&2; exit 1; }
       ;;
     --account | --remove-account)
       [[ "$2" =~ ^(plan|api):[a-z0-9_]{1,40}$ ]] || { echo "Bad account name: $2 (use plan:name or api:name; lowercase letters, digits, _)" >&2; exit 1; }
@@ -85,9 +91,9 @@ for account in "${accounts[@]}"; do
 done
 for account in "${removed[@]}"; do printf '%s\t\n' "$account" >>"$tmp/removed"; done
 
-if [[ ${#accounts[@]} -gt 0 || ${#removed[@]} -gt 0 ]]; then
+if [[ ${#accounts[@]} -gt 0 || ${#removed[@]} -gt 0 || -n "$gpu_token_file" ]]; then
   touch "$tmp/removed"
-  python3 - "$tmp/changes" "$tmp/removed" "$tmp/payload.json" <<'PY'
+  python3 - "$tmp/changes" "$tmp/removed" "$tmp/payload.json" "$gpu_token_file" <<'PY'
 import json, sys
 def key(account): return "CLAUDE_" + account.replace(":", "_").upper()
 PREFIX = {"plan": "sk-ant-oat", "api": "sk-ant-api"}
@@ -100,6 +106,11 @@ for line in open(sys.argv[1]):
     if len(secret) < 40 or any(ch.isspace() for ch in secret) or not secret.startswith(PREFIX[kind]):
         raise SystemExit(f"{account}: expected a value that starts with {PREFIX[kind]}; nothing was stored.")
     out[key(account)] = secret
+if sys.argv[4]:
+    token = open(sys.argv[4], encoding="utf-8-sig").read().strip()
+    if len(token) < 16 or any(ch.isspace() for ch in token):
+        raise SystemExit("GPU Control token file: expected one token; nothing was stored.")
+    out["GPU_CONTROL_TOKEN"] = token
 with open(sys.argv[3], "w") as f: json.dump(out, f)
 PY
   chmod 0600 "$tmp/payload.json"
@@ -149,5 +160,6 @@ k3s kubectl -n snowball annotate vaultstaticsecret snowball-runner-watch-skill "
 
 [[ ${#accounts[@]} -eq 0 ]] || echo "Stored in kv/ai/snowball-runner: ${accounts[*]}. The values were not printed."
 [[ ${#removed[@]} -eq 0 ]] || echo "Removed from kv/ai/snowball-runner: ${removed[*]}."
+[[ -z "$gpu_token_file" ]] || echo "Stored GPU_CONTROL_TOKEN in kv/ai/snowball-runner. The value was not printed."
 echo "Updated the snowball-vso policy (kv/ai/snowball-runner, kv/mcp/watch-skill)."
 echo "Check the runner with: sudo k3s kubectl -n snowball logs deployment/snowball-runner --tail=5"

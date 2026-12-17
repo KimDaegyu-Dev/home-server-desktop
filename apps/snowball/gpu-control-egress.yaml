@@ -1,0 +1,17 @@
+# 실행기가 그림과 영상을 만들 때 집 컴퓨터의 GPU Control(tailscale serve :8790 → 127.0.0.1:8790)에 닿는 길.
+# LiteLLM의 llama-swap과 같은 방식이다. Tailscale Operator가 externalName을 자기 프록시로 바꾸고,
+# Argo CD가 그 값을 되돌리지 않도록 clusters/wsl/apps/application-set.yaml에서 뺀다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gpu-control
+  namespace: snowball
+  annotations:
+    tailscale.com/tailnet-fqdn: desktop.tail5389e9.ts.net
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: http
+      port: 8790
+      protocol: TCP

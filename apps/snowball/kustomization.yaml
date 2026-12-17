@@ -4,4 +4,5 @@ resources:
   - mongodb.yaml
   - snowball.yaml
   - runner.yaml
+  - gpu-control-egress.yaml
   - ingress.yaml

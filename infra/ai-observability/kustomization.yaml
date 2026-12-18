@@ -11,6 +11,7 @@ configMapGenerator:
     namespace: monitoring
     files:
       - litellm-overview.json
+      - snowball-surfaces.json
     options:
       labels:
         grafana_dashboard: "1"

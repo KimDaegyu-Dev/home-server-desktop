@@ -35,6 +35,9 @@ spec:
   rolloutRestartTargets:
     - kind: Deployment
       name: snowball-runner
+    # 앱 서버도 이 비밀값에서 Langfuse 키를 읽는다(받아들이기 점수).
+    - kind: Deployment
+      name: snowball
   mount: kv
   path: ai/snowball-runner
   type: kv-v2
@@ -51,6 +54,8 @@ spec:
       includes:
         - ^CLAUDE_(PLAN|API)_[A-Z0-9_]+$
         - ^GPU_CONTROL_TOKEN$
+        # Langfuse의 snowball 프로젝트 키. 있으면 patch-surface 작업을 본문까지 trace로 남긴다(2026-12-17 사용자 결정).
+        - ^LANGFUSE_(PUBLIC|SECRET)_KEY$
       templates:
         # LiteLLM 가상 키. 실행기의 Claude Code가 Strata 모델을 부를 때 쓴다.
         ANTHROPIC_AUTH_TOKEN:
@@ -115,7 +120,7 @@ spec:
       containers:
         - name: runner
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
-          image: localhost/home-server/snowball-runner:0.28.0
+          image: localhost/home-server/snowball-runner:0.29.0
           imagePullPolicy: IfNotPresent
           # Claude 계정(CLAUDE_PLAN_*, CLAUDE_API_*)과 GPU Control 토큰. 실행기는 작업마다 고른 계정 하나만 claude에 넘기고, GPU Control 토큰은 넘기지 않는다.
           envFrom:
@@ -148,6 +153,11 @@ spec:
               value: iq_3s
             - name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
               value: "1"
+            # OpenUI 패키지의 쓰임새 전송은 이미지에서 끈다(OPENUI_TELEMETRY_DISABLED=1). 여기서는 관측 주소만 준다.
+            - name: LANGFUSE_HOST
+              value: http://langfuse-web.langfuse.svc:3000
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://alloy.monitoring.svc:4318
             # 소화하기 전에 찾아 모으는 실행기(claude-code-research)의 도구 서버. 검색 주소가 있어야 켜진다.
             - name: SNOWBALL_SEARCH_MCP_URL
               value: http://searxng-mcp.mcp.svc.cluster.local:8090/mcp
@@ -209,7 +219,7 @@ spec:
         - name: tmp
           emptyDir: {}
 ---
-# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, LiteLLM, 검색·영상 도구 서버, GPU Control, 클러스터 밖의 HTTPS뿐이다.
+# 실행기는 받는 연결이 없고, 나가는 연결은 이름 풀이, 앱 서버, LiteLLM, Langfuse, Alloy(OTLP), 검색·영상 도구 서버, GPU Control, 클러스터 밖의 HTTPS뿐이다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -248,6 +258,28 @@ spec:
       ports:
         - protocol: TCP
           port: 4000
+    # 관측: Langfuse(patch-surface trace)와 Alloy(OTLP 지표).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: langfuse
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: langfuse
+              app: web
+      ports:
+        - protocol: TCP
+          port: 3000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+      ports:
+        - protocol: TCP
+          port: 4318
     - to:
         - namespaceSelector:
             matchLabels:

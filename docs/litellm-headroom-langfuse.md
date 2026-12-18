@@ -18,6 +18,15 @@ Tailscale Ingress로 `litellm.tail5389e9.ts.net`과 `langfuse.tail5389e9.ts.net`
 
 본문을 다시 기록하도록 바꾸면 이미지(base64)를 포함한 프롬프트가 Langfuse에 저장됩니다. Langfuse OSS self-hosted 구성은 기본적으로 trace를 자동 만료하지 않으므로 ClickHouse PVC 사용량을 감시합니다. `LangfusePersistentVolumeNearlyFull` 경보는 Langfuse PVC가 85% 이상 찼을 때 발생합니다.
 
+### 예외: Snowball의 patch-surface
+
+Snowball의 조작형 블록을 "에이전트에게 보내기"로 고치는 작업(`patch-surface`)만은 본문을 남긴다(2026-12-17 사용자 결정). LiteLLM을 거치지 않고 Snowball 실행기와 앱 서버가 Langfuse 수집 API로 직접 보낸다.
+
+- 프로젝트: Langfuse의 `snowball`. 키는 Vault `kv/ai/snowball-runner`의 `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`에 둔다. 키가 없으면 보내지 않고 작업은 그대로 돈다.
+- 남기는 것: 그때의 화면 원문(OpenUI Lang)과 데이터 모델, 사용자가 쓴 한 줄, 받은 패치, 모델·깊이·걸린 시간·토큰 사용량. 받아들이면 점수 `accepted` 1, 버리면 0.
+- LiteLLM의 `turn_off_message_logging: true`는 그대로다. 다른 작업과 다른 서비스는 계속 메타데이터만 남는다.
+- 지표는 Alloy(OTLP 4318)로 보내고 Grafana의 "Snowball surfaces" 대시보드에서 본다. 지표 라벨에는 서피스 id와 자료 id를 넣지 않는다.
+
 ## 최초 설치
 
 1. WSL Ubuntu에서 최신 저장소를 받은 뒤 `sudo bash scripts/bootstrap-ai-vault.sh`를 실행합니다. Vault admin token은 숨김 입력합니다. 스크립트는 앱 암호화 키, DB 암호, LiteLLM master key, 브리지 토큰, Authentik OAuth client secrets를 생성해 Vault에 넣습니다. 값은 터미널에 표시하지 않습니다. Langfuse 전용 Authentik secret은 `ai/langfuse-auth`에 별도로 저장하고, Authentik namespace에서만 공유되는 클라이언트 secret 경로를 Langfuse에 복제하지 않습니다. `ai/langfuse` 또는 `ai/litellm` 경로가 이미 있으면 회전을 막기 위해 초기화를 중단합니다.

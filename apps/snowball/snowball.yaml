@@ -27,7 +27,7 @@ spec:
       containers:
         - name: snowball
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`으로 빌드해 K3s에 넣는다.
-          image: localhost/home-server/snowball:0.28.0
+          image: localhost/home-server/snowball:0.29.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -40,6 +40,23 @@ spec:
               value: mongodb://mongodb.snowball.svc:27017/snowball
             - name: CONTENT_DIR
               value: /content
+            # 관측. 키가 없으면 Langfuse 점수는 조용히 빠진다. 키는 실행기와 같은 Vault 값(kv/ai/snowball-runner)에서 온다.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://alloy.monitoring.svc:4318
+            - name: LANGFUSE_HOST
+              value: http://langfuse-web.langfuse.svc:3000
+            - name: LANGFUSE_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: snowball-runner-claude
+                  key: LANGFUSE_PUBLIC_KEY
+                  optional: true
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: snowball-runner-claude
+                  key: LANGFUSE_SECRET_KEY
+                  optional: true
           volumeMounts:
             - name: content
               mountPath: /content

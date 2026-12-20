@@ -58,6 +58,10 @@ spec:
               value: ""
             - name: TS_AUTH_ONCE
               value: "true"
+            # 기본 60초 안에 로그인하지 못하면 컨테이너가 끝나고 URL이 바뀝니다.
+            # 브라우저에서 로그인할 시간을 줍니다.
+            - name: TS_BOOT_TIMEOUT
+              value: 30m
             # 주소가 같으면 tailscaled가 한 포트에서 SOCKS5와 HTTP 프록시를 함께 받습니다.
             - name: TS_SOCKS5_SERVER
               value: ":1055"

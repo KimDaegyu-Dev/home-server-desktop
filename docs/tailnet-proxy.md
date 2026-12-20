@@ -52,10 +52,14 @@ Tailscale 관리 콘솔에서 기존 정책에 병합합니다. `tagOwners`는 A
 테일넷마다 한 번입니다. 노드 키는 PVC에 남습니다.
 
 ```bash
-sudo k3s kubectl -n tailnet-proxy logs deploy/tailnet-proxy-armydev | grep -m1 login.tailscale.com
+sudo k3s kubectl -n tailnet-proxy logs deploy/tailnet-proxy-armydev | grep -o 'https://login.tailscale.com/a/[0-9a-zA-Z]*' | tail -1
 ```
 
-나온 URL을 브라우저에서 열고 대상 테일넷의 계정으로 로그인합니다. 대상 테일넷에는 `TS_HOSTNAME`에 적은 이름(`home-wsl-tailnet-proxy`)으로 보입니다. 기기 승인이 켜진 테일넷이면 관리자 승인이 필요합니다.
+나온 URL을 브라우저에서 열고 대상 테일넷의 계정으로 로그인합니다. 대상 테일넷에는 `TS_HOSTNAME`에 적은 이름(`daegyu-home-pc`)으로 보입니다. 기기 승인이 켜진 테일넷이면 관리자 승인이 필요합니다.
+
+- **계정**: 개인 테일넷과 계정이 달라도 됩니다. 파드는 독립된 기기이고, 어느 테일넷에 들어갈지는 이 URL에서 로그인한 계정이 정합니다. 브라우저가 이미 개인 계정으로 Tailscale에 로그인돼 있으면 그 계정으로 바로 등록되므로 시크릿 창에서 엽니다.
+- **시간**: URL은 파드가 시작할 때마다 새로 나오고, 30분(`TS_BOOT_TIMEOUT`) 안에 로그인하지 않으면 컨테이너가 다시 시작합니다. 늦었으면 위 명령으로 새 URL을 다시 뽑습니다.
+- **잘못 등록했을 때**: `tailscale status`에 개인 테일넷 기기가 보이면 `tailscale logout`을 실행하고, 개인 테일넷 관리 콘솔에서 기기를 지운 뒤 파드를 재시작합니다.
 
 ## 확인
 

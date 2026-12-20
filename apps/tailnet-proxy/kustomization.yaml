@@ -1,0 +1,5 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# 테일넷마다 한 줄입니다. 추가 방법은 docs/tailnet-proxy.md에 있습니다.
+resources:
+  - tailnets/armydev

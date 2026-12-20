@@ -130,6 +130,60 @@
           ansible.builtin.systemd_service:
             daemon_reload: true
 
+    - name: Listen on the WSL loopback for tailnet-proxy instances kept off the tailnet
+      # Windows reaches a socket that listens in WSL on its own localhost. It does
+      # not reach K3s Service ports, which are DNAT rules with no listener, so
+      # systemd holds the socket and forwards it to the Service's fixed ClusterIP.
+      when: home_environment == "wsl"
+      block:
+        - name: Install the tailnet-proxy loopback sockets
+          ansible.builtin.copy:
+            dest: "/etc/systemd/system/home-server-tailnet-proxy-{{ item.name }}.socket"
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              [Unit]
+              Description=Loopback listener for tailnet-proxy {{ item.name }}
+
+              [Socket]
+              ListenStream=127.0.0.1:{{ item.port }}
+
+              [Install]
+              WantedBy=sockets.target
+          loop: "{{ tailnet_proxy_local_listeners }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Install the tailnet-proxy loopback forwarders
+          ansible.builtin.copy:
+            dest: "/etc/systemd/system/home-server-tailnet-proxy-{{ item.name }}.service"
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              [Unit]
+              Description=Forward the loopback listener to tailnet-proxy {{ item.name }}
+              Requires=home-server-tailnet-proxy-{{ item.name }}.socket
+              After=home-server-tailnet-proxy-{{ item.name }}.socket
+
+              [Service]
+              ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=5min {{ item.cluster_ip }}:1055
+              DynamicUser=yes
+          loop: "{{ tailnet_proxy_local_listeners }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Enable the tailnet-proxy loopback sockets
+          ansible.builtin.systemd_service:
+            name: "home-server-tailnet-proxy-{{ item.name }}.socket"
+            enabled: true
+            state: started
+            daemon_reload: true
+          loop: "{{ tailnet_proxy_local_listeners }}"
+          loop_control:
+            label: "{{ item.name }}"
+
     - name: Show selected profile
       ansible.builtin.debug:
         msg: "Profile={{ home_environment }}, storage={{ k3s_storage_path }}"

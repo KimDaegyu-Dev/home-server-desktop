@@ -38,6 +38,7 @@ Deletion behaviour:
 | Monitoring | `monitoring-stack`, `monitoring-alloy`, `gpu-observability`, `grafana-mcp` | charts, `infra/`, `apps/` |
 | LLM | `litellm`, `langfuse`, `clickhouse-operator`, `cert-manager`, `ai-credentials`, `ai-observability` | charts, `infra/` |
 | Agent tools | `mcp-stack` (MCPProxy, SearXNG), `ai-memory`, `graphiti`, `graphify`, `watch-skill`, `agent-browser`, `skillshare` | `apps/` |
+| Other tailnets | `tailnet-proxy` (one proxy pod per tailnet, see [`tailnet-proxy.md`](tailnet-proxy.md)) | `apps/` |
 | Kanzo | `kanzo`, `kanzo-sandbox`, `kanzo-agent-worker` | [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform); only the catalog files are here |
 | Snowball | `snowball` (app server, runner, MongoDB) | `apps/`; both images are built from the Snowball repository with `deploy/build-image.sh`. The runner's Claude token lives in Vault at `kv/ai/snowball-runner` (`scripts/bootstrap-snowball-vault.sh`) |
 

@@ -25,7 +25,7 @@ patches:
               - name: tailscale
                 env:
                   - name: TS_HOSTNAME
-                    value: home-wsl-tailnet-proxy
+                    value: daegyu-home-pc
   - target:
       kind: Service
       name: tailnet-proxy

@@ -1,0 +1,49 @@
+# 프록시를 개인 테일넷에 tailnet-<별칭>:1055로 노출합니다. Tailscale
+# Operator가 Service마다 프록시 파드를 하나 띄우고 tag:tailnet-proxy로
+# 등록합니다. 누가 닿는지는 개인 테일넷 정책의 grant가 정합니다
+# (docs/tailnet-proxy.md). 개인 테일넷에서의 이름은 tailnets/<별칭>이
+# tailscale.com/hostname으로 정합니다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: Service
+      name: tailnet-proxy
+    patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: tailnet-proxy
+        annotations:
+          tailscale.com/tags: tag:tailnet-proxy
+      spec:
+        type: LoadBalancer
+        loadBalancerClass: tailscale
+        # NodePort로 들어온 연결은 노드 주소로 바뀌어 NetworkPolicy를 지나칩니다.
+        allocateLoadBalancerNodePorts: false
+  - target:
+      kind: NetworkPolicy
+      name: tailnet-proxy
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: tailnet-proxy
+      spec:
+        ingress:
+          # 이 네임스페이스의 Service를 위해 오퍼레이터가 띄운 프록시
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: tailscale
+                podSelector:
+                  matchExpressions:
+                    - key: tailscale.com/parent-resource-ns
+                      operator: In
+                      values: [tailnet-proxy]
+                    - key: tailscale.com/parent-resource-type
+                      operator: In
+                      values: [svc]
+            ports:
+              - protocol: TCP
+                port: 1055

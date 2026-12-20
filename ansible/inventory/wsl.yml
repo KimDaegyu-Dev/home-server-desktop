@@ -11,3 +11,8 @@ all:
         k3s_node_name: home-server-wsl
         k3s_tls_sans:
           - localhost
+        # tailnet-proxy instances reached on 127.0.0.1 instead of the personal
+        # tailnet. Each entry needs the same ClusterIP pinned on its Service
+        # (docs/tailnet-proxy.md), for example:
+        #   - { name: example, port: 1056, cluster_ip: 10.43.0.56 }
+        tailnet_proxy_local_listeners: []

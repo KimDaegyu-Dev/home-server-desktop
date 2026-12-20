@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+nameSuffix: -armydev
+resources:
+  - ../../base
+components:
+  - ../../components/tailnet-exposure
+labels:
+  - pairs:
+      app.kubernetes.io/instance: armydev
+    includeSelectors: true
+patches:
+  - target:
+      kind: Deployment
+      name: tailnet-proxy
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: tailnet-proxy
+      spec:
+        template:
+          spec:
+            containers:
+              - name: tailscale
+                env:
+                  - name: TS_HOSTNAME
+                    value: home-wsl-tailnet-proxy
+  - target:
+      kind: Service
+      name: tailnet-proxy
+    patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: tailnet-proxy
+        annotations:
+          tailscale.com/hostname: tailnet-armydev

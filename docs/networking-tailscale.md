@@ -66,6 +66,8 @@ The Ingresses defined in this repository use these tailnet hostnames:
 | `mcp`, `searxng` | `mcp`, `search` | `apps/mcp-stack/` |
 | `snowball` | `snowball` | `apps/snowball/` |
 
+`tailnet-armydev` is not an Ingress: it is a TCP proxy into another tailnet, tagged `tag:tailnet-proxy` and opened to named devices only. Its tag owner and grant are in [`tailnet-proxy.md`](tailnet-proxy.md).
+
 Kanzo's Ingress is defined in [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform). Read the full `https://<tailnet>.ts.net` addresses from `kubectl get ingress -A` after the Operator authenticates and issues certificates. The addresses only work from devices connected to the tailnet.
 
 The operator provisions a proxy for each standalone Ingress. This WSL cluster is a single node, so it starts without a multi-replica ProxyGroup; a ProxyGroup can later consolidate proxies if service count grows.

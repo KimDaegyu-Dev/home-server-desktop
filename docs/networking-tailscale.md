@@ -90,7 +90,7 @@ The Ingresses in the first four rows of the table carry `tailscale.com/proxy-gro
 - **Moving an existing Ingress**: adding the annotation switches it in place. The operator removes the standalone proxy and reuses the hostname; the name was unreachable for two to three minutes each time.
 - **Shared fate**: all of these hostnames go down together if `ts-ingress-0` does.
 
-Still on their own proxies: `tailnet-proxy` and `tailnet-armydev` (their NetworkPolicies and the `tag:tailnet-proxy` grant depend on a dedicated proxy pod), and the Ingresses defined in other repositories.
+The Ingresses defined in other repositories (kanzo-platform, comfyui-studio) use the same annotation and the same pod. Still on their own proxies: `tailnet-proxy` and `tailnet-armydev`, whose NetworkPolicies and `tag:tailnet-proxy` grant depend on a dedicated proxy pod.
 
 ## References
 

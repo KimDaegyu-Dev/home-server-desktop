@@ -9,6 +9,7 @@ metadata:
   namespace: litellm
   annotations:
     tailscale.com/tailnet-fqdn: desktop.tail5389e9.ts.net
+    tailscale.com/proxy-group: ts-egress
 spec:
   type: ExternalName
   externalName: placeholder

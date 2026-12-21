@@ -32,20 +32,44 @@ Tailscale 관리 콘솔에서 기존 정책에 병합합니다. `tagOwners`는 A
 
 ```json
 "hosts": {
-  "desktop": "<이 PC의 Tailscale IP>",
-  "iphone":  "<iPhone의 Tailscale IP>"
+    "desktop": "<이 PC의 Tailscale IP>",
+    "iphone":  "<iPhone의 Tailscale IP>",
+    "linux":   "<프록시를 쓰지 않는 기기의 Tailscale IP>",
 },
+
 "tagOwners": {
-  "tag:tailnet-proxy": ["tag:k8s-operator"]
+    "tag:k8s-operator":  ["autogroup:owner", "autogroup:admin"],
+    "tag:k8s":           ["tag:k8s-operator"],
+    "tag:tailnet-proxy": ["tag:k8s-operator"],
 },
+
 "grants": [
-  { "src": ["desktop", "iphone"], "dst": ["tag:tailnet-proxy"], "ip": ["tcp:1055"] }
-]
+    // 전체 허용에서 목적지 tag:tailnet-proxy만 뺀 것
+    {
+        "src": ["*"],
+        "dst": ["autogroup:member", "tag:k8s", "tag:k8s-operator"],
+        "ip":  ["*"],
+    },
+    // 프록시는 지정한 기기만
+    {
+        "src": ["desktop", "iphone"],
+        "dst": ["tag:tailnet-proxy"],
+        "ip":  ["tcp:1055"],
+    },
+],
+
+"tests": [
+    { "src": "linux",   "accept": ["tag:k8s:443", "desktop:22"], "deny": ["tag:tailnet-proxy:1055"] },
+    { "src": "desktop", "accept": ["tag:k8s:443", "tag:tailnet-proxy:1055"] },
+    { "src": "iphone",  "accept": ["tag:tailnet-proxy:1055"] },
+],
 ```
 
+- **grant는 허용만 더합니다.** 기본 정책의 전체 허용(`"dst": ["*"]`)이 남아 있으면 프록시도 모든 기기에 열립니다. "제외" 문법이 없으므로 전체 허용의 목적지를 프록시를 뺀 나머지로 나열합니다.
+- **`tests`는 저장할 때 검사됩니다.** 기존 접근이 끊기거나 프록시가 다른 기기에 열리는 정책은 저장이 거부됩니다.
+- **정책을 고쳐야 하는 경우**는 둘입니다. 새 기기에 프록시를 허용할 때 `hosts`와 두 번째 grant의 `src`에 추가합니다. 새 태그, 서브넷 라우터를 만들면 첫 grant의 `dst`에 추가하고, exit node를 쓰면 `autogroup:internet`을 넣습니다. 그 밖의 새 기기, 새 Ingress, 새 테일넷 프록시는 그대로 적용됩니다.
 - 기기 주소는 `tailscale status`에서 봅니다. WSL은 Windows를 거쳐 나가므로 `desktop`에 포함됩니다.
-- 정책에 `"src": ["*"], "dst": ["*"]` 같은 전체 허용이 남아 있으면 이 grant는 아무것도 좁히지 못합니다. 그 규칙을 먼저 정리합니다.
-- 기기를 더 허용하려면 `hosts`와 `src`에 추가합니다.
+- 정책을 저장한 뒤 오퍼레이터가 바로 재시도하게 하려면 `sudo k3s kubectl -n tailscale rollout restart deploy/operator`를 실행합니다. 두면 최대 15분쯤 걸립니다.
 
 ## 처음 로그인
 
@@ -80,7 +104,7 @@ curl --proxy socks5h://tailnet-armydev.<개인 테일넷>.ts.net:1055 https://<�
 
 Windows에서는 짧은 이름 `tailnet-armydev`가 풀립니다. WSL에서는 `tailnet-armydev.<개인 테일넷>.ts.net`처럼 전체 이름을 씁니다.
 
-- **브라우저**: 프로필을 따로 둔 Chrome 바로가기를 만듭니다. 이 창만 프록시를 쓰고 이름도 프록시가 풉니다.
+- **브라우저**: 프로필을 따로 둔 Chrome 바로가기를 만듭니다. 이 창만 프록시를 쓰고 이름도 프록시가 풉니다. `--user-data-dir`이 없으면 이미 실행 중인 Chrome이 창만 새로 열고 `--proxy-server`는 버립니다.
 
   ```text
   "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="C:\chrome-armydev" --proxy-server="socks5://tailnet-armydev:1055"

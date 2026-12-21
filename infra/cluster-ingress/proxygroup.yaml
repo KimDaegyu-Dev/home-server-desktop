@@ -1,0 +1,11 @@
+# Ingress마다 프록시 파드를 하나씩 띄우는 대신, 이 그룹의 파드가 여러
+# Ingress를 함께 받습니다. Ingress에 tailscale.com/proxy-group: ts-ingress를
+# 달면 오퍼레이터가 Ingress마다 Tailscale Service(svc:<이름>)를 만들고 이
+# 파드를 호스트로 붙입니다. 단일 노드라 복제본은 하나입니다.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: ts-ingress
+spec:
+  type: ingress
+  replicas: 1

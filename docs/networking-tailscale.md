@@ -71,7 +71,26 @@ The Ingresses defined in this repository use these tailnet hostnames:
 
 Kanzo's Ingress is defined in [kanzo-platform](https://github.com/KimDaegyu-Dev/kanzo-platform). Read the full `https://<tailnet>.ts.net` addresses from `kubectl get ingress -A` after the Operator authenticates and issues certificates. The addresses only work from devices connected to the tailnet.
 
-The operator provisions a proxy for each standalone Ingress. This WSL cluster is a single node, so it starts without a multi-replica ProxyGroup; a ProxyGroup can later consolidate proxies if service count grows.
+### Shared ingress proxy (ProxyGroup)
+
+The Ingresses in the first four rows of the table carry `tailscale.com/proxy-group: ts-ingress`. One pod, `ts-ingress-0` (the `ProxyGroup` in `infra/cluster-ingress/proxygroup.yaml`, one replica because the cluster has one node), serves all of them. For each such Ingress the operator creates a Tailscale Service `svc:<hostname>` with its own address and certificate, so the hostnames appear under Services in the admin console, not under Machines. Without the annotation the operator starts one proxy pod per Ingress.
+
+- **Adding an Ingress**: add the annotation to the example above. The hostname still comes from `tls.hosts`.
+- **Tailnet policy**: the pod may only host these Services if the policy auto-approves it. Without this block the Ingress stays without an address and no certificate is issued:
+
+  ```json
+  "autoApprovers": {
+      "services": {
+          "tag:k8s": ["tag:k8s"],
+      },
+  },
+  ```
+
+  The Services are tagged `tag:k8s`, so a grant whose `dst` includes `tag:k8s` covers them. If the block is added while the pod is already running, restart the pod (`kubectl -n tailscale delete pod ts-ingress-0`); it did not pick up the new certificate domain by itself.
+- **Moving an existing Ingress**: adding the annotation switches it in place. The operator removes the standalone proxy and reuses the hostname; the name was unreachable for two to three minutes each time.
+- **Shared fate**: all of these hostnames go down together if `ts-ingress-0` does.
+
+Still on their own proxies: `tailnet-proxy` and `tailnet-armydev` (their NetworkPolicies and the `tag:tailnet-proxy` grant depend on a dedicated proxy pod), and the Ingresses defined in other repositories.
 
 ## References
 

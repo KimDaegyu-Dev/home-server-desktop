@@ -92,6 +92,16 @@ The Ingresses in the first four rows of the table carry `tailscale.com/proxy-gro
 
 The Ingresses defined in other repositories (kanzo-platform, comfyui-studio) use the same annotation and the same pod. Still on their own proxies: `tailnet-proxy` and `tailnet-armydev`, whose NetworkPolicies and `tag:tailnet-proxy` grant depend on a dedicated proxy pod.
 
+### Shared egress proxy (ProxyGroup)
+
+Egress Services can share one proxy pod the same way. The `ProxyGroup` `ts-egress` (second document in `infra/cluster-ingress/proxygroup.yaml`, one replica) serves every egress Service that carries `tailscale.com/proxy-group: ts-egress`. Without the annotation the operator starts one proxy pod per Service.
+
+- **Using it**: create an `ExternalName` Service with `tailscale.com/tailnet-fqdn: <machine>.<tailnet>.ts.net` and `tailscale.com/proxy-group: ts-egress`. `externalName` is a placeholder that the operator rewrites; keep Argo CD from reverting it as the existing egress Services do.
+- **Split by trust level, not by app**: put workloads that trust each other on one group, and give a less trusted workload its own proxy.
+- **NetworkPolicy caveat**: the operator assigns the pod port for each target on the group, so you cannot pick it. A consumer that is allowed to reach a group pod can reach every target on that pod.
+- **`snowball/gpu-control` stays standalone**: the Snowball runner executes agent code, and its NetworkPolicy allows only its dedicated proxy pod on port 8790. A shared group cannot be narrowed that way.
+- Egress Services in other repositories (comfyui-studio) use the same annotation and the same pod.
+
 ## References
 
 - [Install the Tailscale Kubernetes Operator](https://tailscale.com/docs/kubernetes-operator/install-operator)

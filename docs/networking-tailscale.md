@@ -101,6 +101,7 @@ Egress Services can share one proxy pod the same way. The `ProxyGroup` `ts-egres
 - **NetworkPolicy caveat**: the operator assigns the pod port for each target on the group, so you cannot pick it. A consumer that is allowed to reach a group pod can reach every target on that pod.
 - **`snowball/gpu-control` stays standalone**: the Snowball runner executes agent code, and its NetworkPolicy allows only its dedicated proxy pod on port 8790. A shared group cannot be narrowed that way.
 - Egress Services in other repositories (comfyui-studio) use the same annotation and the same pod.
+- **Moving an existing standalone egress Service**: the traffic switches to the group with no downtime, but the old proxy is not removed. The operator's standalone reconciler skips Services that carry the `proxy-group` annotation, so the old `ts-<name>-*` StatefulSet, headless Service and Secret in namespace `tailscale`, and its device on the tailnet, stay until you delete them by hand. (Moving between ProxyGroups does clean up the previous group's resources.)
 
 ## References
 

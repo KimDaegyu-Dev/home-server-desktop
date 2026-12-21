@@ -120,7 +120,7 @@ spec:
       containers:
         - name: runner
           # /mnt/c/GitHub/Snowball에서 `sudo bash deploy/build-image.sh <버전>`이 앱 이미지와 함께 만든다.
-          image: localhost/home-server/snowball-runner:0.32.2
+          image: localhost/home-server/snowball-runner:0.33.0
           imagePullPolicy: IfNotPresent
           # Claude 계정(CLAUDE_PLAN_*, CLAUDE_API_*)과 GPU Control 토큰. 실행기는 작업마다 고른 계정 하나만 claude에 넘기고, GPU Control 토큰은 넘기지 않는다.
           envFrom:

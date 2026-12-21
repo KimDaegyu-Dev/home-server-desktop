@@ -26,6 +26,11 @@ patches:
                 env:
                   - name: TS_HOSTNAME
                     value: daegyu-home-pc
+              # PAC가 이 테일넷의 도메인을 보낼 프록시 주소
+              - name: pac-fragment
+                env:
+                  - name: PAC_PROXY
+                    value: tailnet-armydev.tail5389e9.ts.net:1055
   - target:
       kind: Service
       name: tailnet-proxy

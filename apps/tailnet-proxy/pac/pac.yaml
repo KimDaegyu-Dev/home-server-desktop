@@ -1,0 +1,145 @@
+# 모든 테일넷 프록시를 하나의 PAC 파일로 묶어 개인 테일넷에
+# https://tailnet-proxy.<개인 테일넷>.ts.net/proxy.pac 로 내보냅니다.
+# 브라우저와 OS는 이 URL 하나만 알면 테일넷별 도메인만 해당 프록시로 보냅니다.
+#
+# 도메인은 Git에 적지 않습니다. 각 테일넷 파드의 pac-fragment 컨테이너가
+# 그 테일넷에서 받은 DNS 설정을 이 PVC에 쓰고, pac-server.py가 읽어 만듭니다.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tailnet-proxy-pac
+  namespace: tailnet-proxy
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tailnet-proxy-pac
+  namespace: tailnet-proxy
+  labels:
+    app.kubernetes.io/name: tailnet-proxy-pac
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tailnet-proxy-pac
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tailnet-proxy-pac
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: pac-server
+          image: python:3.13-slim@sha256:48d884813cf44e927cf64c5529dd630dd3b18338c6dc727991eef9b71e934a20
+          imagePullPolicy: IfNotPresent
+          command: [python3, /opt/runtime/pac-server.py]
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: runtime
+              mountPath: /opt/runtime
+              readOnly: true
+            - name: pac
+              mountPath: /pac
+              readOnly: true
+      volumes:
+        - name: runtime
+          configMap:
+            name: tailnet-proxy-pac-server
+        - name: pac
+          persistentVolumeClaim:
+            claimName: tailnet-proxy-pac
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tailnet-proxy-pac
+  namespace: tailnet-proxy
+spec:
+  selector:
+    app.kubernetes.io/name: tailnet-proxy-pac
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tailnet-proxy-pac
+  namespace: tailnet-proxy
+spec:
+  ingressClassName: tailscale
+  tls:
+    - hosts:
+        - tailnet-proxy
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tailnet-proxy-pac
+                port:
+                  number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tailnet-proxy-pac
+  namespace: tailnet-proxy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tailnet-proxy-pac
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Tailscale Operator가 이 Ingress를 위해 띄운 프록시
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: tailnet-proxy-pac
+              tailscale.com/parent-resource-ns: tailnet-proxy
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress: []

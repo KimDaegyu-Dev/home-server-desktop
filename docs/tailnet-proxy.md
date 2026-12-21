@@ -15,6 +15,12 @@ tailnet-proxy-<별칭> 파드 (TUN 모드) ──▶ 대상 테일넷
 | --- | --- | --- |
 | `armydev` | 개인 테일넷 노출 | `tailnet-armydev:1055` |
 
+브라우저와 OS에는 프록시 주소 대신 PAC 파일 하나를 등록합니다. 테일넷별 도메인만 그 테일넷의 프록시로 가고 나머지는 직접 나갑니다.
+
+```text
+https://tailnet-proxy.<개인 테일넷>.ts.net/proxy.pac
+```
+
 Application은 `tailnet-proxy` 하나이고, 테일넷마다 `apps/tailnet-proxy/tailnets/<별칭>/`이 `apps/tailnet-proxy/base/`를 `tailnet-proxy-<별칭>`이라는 이름으로 한 벌 만듭니다. PVC도 같은 이름입니다.
 
 ## 접근 통제
@@ -104,11 +110,15 @@ curl --proxy socks5h://tailnet-armydev.<개인 테일넷>.ts.net:1055 https://<�
 
 Windows에서는 짧은 이름 `tailnet-armydev`가 풀립니다. WSL에서는 `tailnet-armydev.<개인 테일넷>.ts.net`처럼 전체 이름을 씁니다.
 
-- **브라우저**: 프로필을 따로 둔 Chrome 바로가기를 만듭니다. 이 창만 프록시를 쓰고 이름도 프록시가 풉니다. `--user-data-dir`이 없으면 이미 실행 중인 Chrome이 창만 새로 열고 `--proxy-server`는 버립니다.
+- **브라우저**: PAC 파일을 한 번 등록하면 평소 쓰는 브라우저에서 대상 테일넷의 주소가 그대로 열립니다.
+  - Windows: 설정 → 네트워크 및 인터넷 → 프록시 → "설정 스크립트 사용"에 PAC 주소를 넣습니다. Chrome과 Edge가 이 설정을 따릅니다.
+  - macOS: 시스템 설정 → 네트워크 → 세부사항 → 프록시 → "자동 프록시 구성".
+  - iPhone: Wi-Fi의 프록시 구성 → "자동"에 PAC 주소를 넣습니다. Wi-Fi에서만 적용됩니다.
+  - PAC를 쓰지 않고 창 하나만 프록시로 보내려면 프로필을 따로 둔 Chrome 바로가기를 씁니다. `--user-data-dir`이 없으면 이미 실행 중인 Chrome이 창만 새로 열고 `--proxy-server`는 버립니다.
 
-  ```text
-  "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="C:\chrome-armydev" --proxy-server="socks5://tailnet-armydev:1055"
-  ```
+    ```text
+    "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="C:\chrome-armydev" --proxy-server="socks5://tailnet-armydev:1055"
+    ```
 
 - **Git (HTTPS)**: 대상 호스트에만 프록시를 겁니다.
 
@@ -129,9 +139,26 @@ Windows에서는 짧은 이름 `tailnet-armydev`가 풀립니다. WSL에서는 `
 
 - **HTTP 프록시만 받는 도구와 iPhone**: 같은 포트가 HTTP 프록시도 받습니다. `HTTPS_PROXY=http://tailnet-armydev.<개인 테일넷>.ts.net:1055`처럼 씁니다.
 
+## PAC 파일
+
+도메인 목록은 Git에 없습니다. 각 테일넷 파드의 `pac-fragment` 컨테이너가 1분마다 `tailscale dns status --json`을 `tailnet-proxy-pac` PVC에 쓰고, `tailnet-proxy-pac` 파드(`apps/tailnet-proxy/pac/pac-server.py`)가 요청을 받을 때 읽어 PAC를 만듭니다.
+
+- **프록시로 가는 도메인**: 그 테일넷의 MagicDNS 접미사와 split DNS 도메인, 그리고 그 하위 이름입니다. 대상 테일넷 관리자가 split DNS를 추가하면 따라옵니다.
+- **빠지는 것**: 모든 테일넷에 공통인 `ts.net`, 역방향 영역(`*.arpa`), 프록시 자신의 주소를 포함하는 도메인, `beta` 같은 점 없는 이름. 대상 테일넷의 기기는 `beta.<대상 테일넷>.ts.net`처럼 전체 이름으로 엽니다.
+- **같은 도메인을 두 테일넷이 답하면** 더 구체적인 도메인이 먼저이고, 같으면 별칭 순서가 빠른 쪽입니다.
+- **프록시 주소**는 `tailnets/<별칭>`의 `PAC_PROXY`입니다. 비우면 그 테일넷은 PAC에 들어가지 않습니다.
+- **파드가 내려가 있을 때**: 테일넷 파드가 멈춰도 마지막 내용이 24시간 남아 규칙이 유지됩니다. PAC 주소 자체에 닿지 않으면(클러스터 정지, 개인 테일넷 연결 끊김) OS는 모든 주소를 직접 보내므로 대상 테일넷의 주소는 열리지 않습니다.
+
+```bash
+curl -s https://tailnet-proxy.<개인 테일넷>.ts.net/proxy.pac          # 현재 규칙
+sudo k3s kubectl -n tailnet-proxy logs deploy/tailnet-proxy-armydev -c pac-fragment
+```
+
+PAC는 `PROXY`(HTTP 프록시)로 답합니다. 같은 1055 포트가 받고, 이름은 프록시가 풉니다. 브라우저는 PAC를 몇 분간 캐시합니다.
+
 ## 테일넷 추가
 
-1. `apps/tailnet-proxy/tailnets/armydev/`를 `tailnets/<별칭>/`으로 복사하고 `nameSuffix`, `app.kubernetes.io/instance`, `TS_HOSTNAME`, `tailscale.com/hostname`을 바꿉니다. 별칭은 PVC 이름이 되므로 나중에 바꾸면 다시 로그인해야 합니다.
+1. `apps/tailnet-proxy/tailnets/armydev/`를 `tailnets/<별칭>/`으로 복사하고 `nameSuffix`, `app.kubernetes.io/instance`, `TS_HOSTNAME`, `tailscale.com/hostname`, `PAC_PROXY`를 바꿉니다. 별칭은 PVC 이름이 되므로 나중에 바꾸면 다시 로그인해야 합니다.
 2. `apps/tailnet-proxy/kustomization.yaml`의 `resources`에 한 줄을 넣습니다.
 3. `python3 scripts/check_gitops.py`를 실행하고 PR을 올립니다. 배포되면 위의 "처음 로그인"을 합니다.
 
@@ -155,7 +182,7 @@ Windows에서는 짧은 이름 `tailnet-armydev`가 풀립니다. WSL에서는 `
    ```
 
 2. `ansible/inventory/wsl.yml`의 `tailnet_proxy_local_listeners`에 `{ name: <별칭>, port: 1056, cluster_ip: 10.43.0.56 }`을 넣고 `prepare-host.yml`을 실행합니다. 포트는 테일넷마다 다르게 잡습니다.
-3. Windows와 WSL 모두 `127.0.0.1:1056`을 프록시로 씁니다.
+3. Windows와 WSL 모두 `127.0.0.1:1056`을 프록시로 씁니다. `PAC_PROXY`도 `127.0.0.1:1056`으로 두면 PAC가 이 PC에서만 그 테일넷으로 보냅니다.
 
 `components`를 남기고 ClusterIP만 고정하면 두 경로를 함께 씁니다. 이미 만들어진 Service의 ClusterIP는 바꿀 수 없으므로, 나중에 고정하려면 Service를 지우고 다시 만듭니다. 목록에서 뺀 테일넷의 `home-server-tailnet-proxy-<별칭>.socket`과 `.service`는 손으로 지웁니다.
 

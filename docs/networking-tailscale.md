@@ -65,6 +65,7 @@ The Ingresses defined in this repository use these tailnet hostnames:
 | `litellm`, `langfuse` | `litellm`, `langfuse` | `infra/ai-observability/` |
 | `mcp`, `searxng` | `mcp`, `search` | `apps/mcp-stack/` |
 | `snowball` | `snowball` | `apps/snowball/` |
+| `tailnet-proxy` | `tailnet-proxy` | `apps/tailnet-proxy/pac/` (serves `/proxy.pac`) |
 
 `tailnet-armydev` is not an Ingress: it is a TCP proxy into another tailnet, tagged `tag:tailnet-proxy` and opened to named devices only. Its tag owner and grant are in [`tailnet-proxy.md`](tailnet-proxy.md).
 

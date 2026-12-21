@@ -1,3 +1,5 @@
+# 의도적으로 공용 ts-egress ProxyGroup에 넣지 않았다. 실행기 NetworkPolicy가 이 전용 프록시 파드와
+# 8790 포트만 허용하는데, 공용 그룹은 대상마다 파드 포트를 오퍼레이터가 정해서 이렇게 좁힐 수 없다.
 # 실행기가 그림과 영상을 만들 때 집 컴퓨터의 GPU Control(tailscale serve :8790 → 127.0.0.1:8790)에 닿는 길.
 # LiteLLM의 llama-swap과 같은 방식이다. Tailscale Operator가 externalName을 자기 프록시로 바꾸고,
 # Argo CD가 그 값을 되돌리지 않도록 clusters/wsl/apps/application-set.yaml에서 뺀다.

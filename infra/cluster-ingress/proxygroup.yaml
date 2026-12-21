@@ -9,3 +9,14 @@ metadata:
 spec:
   type: ingress
   replicas: 1
+---
+# Egress Service마다 프록시 파드를 하나씩 띄우는 대신, 이 그룹의 파드가 함께 받습니다.
+# Service에 tailscale.com/proxy-group: ts-egress를 달면 됩니다. 그룹은 앱이 아니라
+# 신뢰 수준으로 나눕니다. Snowball 실행기는 NetworkPolicy 때문에 자기 프록시를 따로 씁니다.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: ts-egress
+spec:
+  type: egress
+  replicas: 1
